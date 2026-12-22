@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>올리브영 입문자 성분 서비스 개선안 (한 장 요약) | docs/1-plan</title>
+  <style>
+    :root {
+      --bg: #f6f8f6;
+      --surface: #ffffff;
+      --surface-soft: #eef4ee;
+      --surface-tint: #f8faf8;
+      --ink: #16201a;
+      --ink-sub: #47544c;
+      --ink-muted: #66756b;
+      --line: #d6dfd8;
+      --line-strong: #b6c7b9;
+      --primary: #1f5c34;
+      --primary-hover: #174627;
+      --accent: #67b000;
+      --accent-soft: #eff8e1;
+      --navy: #1c2b3a;
+      --warn-bg: #fff6ed;
+      --warn-line: #f0caa2;
+      --warn-ink: #8a4308;
+      --danger-bg: #fdf1ef;
+      --danger-line: #ebbbb3;
+      --danger-ink: #9c2b1e;
+      --info-bg: #eef4fb;
+      --info-line: #bdd2ea;
+      --info-ink: #1d4e89;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 8px 24px rgba(22, 32, 26, 0.06);
+      --shadow-sm: 0 2px 8px rgba(22, 32, 26, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--primary);
+      text-decoration: none;
+      border-bottom: 1px solid rgba(31, 92, 52, 0.25);
+      word-break: break-all;
+    }
+    a:hover {
+      border-bottom-color: var(--primary);
+      background: rgba(103, 176, 0, 0.08);
+    }
+
+    /* Sticky Toolbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 18px;
+    }
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px rgba(103, 176, 0, 0.18);
+      flex: 0 0 auto;
+    }
+    .brand-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .brand-meta {
+      font-size: 11px;
+      color: var(--ink-muted);
+      background: var(--surface-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      margin-right: 4px;
+    }
+    .nav-chip {
+      border: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      background: var(--surface-soft);
+      color: var(--ink-sub);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 999px;
+      transition: 0.15s ease;
+      word-break: keep-all;
+    }
+    .nav-chip:hover {
+      background: var(--accent-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .action-btn {
+      border: 1px solid var(--line-strong);
+      background: #fff;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .action-btn:hover {
+      background: var(--surface-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .action-btn.primary {
+      background: var(--navy);
+      color: #fff;
+      border-color: var(--navy);
+    }
+    .action-btn.primary:hover {
+      background: #283c50;
+      color: #fff;
+    }
+
+    /* Container */
+    .container {
+      max-width: 1240px;
+      margin: 22px auto 52px;
+      padding: 0 18px;
+    }
+
+    /* Badges */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.01em;
+    }
+    .pill-lime { background: #a8e03b; color: #162a11; }
+    .pill-glass { background: rgba(255,255,255,0.16); color: #f4faf4; border: 1px solid rgba(255,255,255,0.22); }
+    .pill-green { background: #e6f4ea; color: #1c5b31; border: 1px solid #c3e2cb; }
+    .pill-blue { background: var(--info-bg); color: var(--info-ink); border: 1px solid var(--info-line); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); }
+    .pill-danger { background: var(--danger-bg); color: var(--danger-ink); border: 1px solid var(--danger-line); }
+    .pill-gray { background: #eff2f0; color: #47544c; border: 1px solid #d5ddd7; }
+
+    /* Shared Boxes */
+    .topic-box {
+      background: linear-gradient(90deg, #eff8e1 0%, #f5fbf5 100%);
+      border: 1px solid #c5dfb5;
+      border-left: 5px solid var(--primary);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 13.5px;
+      color: #162a1a;
+    }
+    .topic-box .label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      display: block;
+      margin-bottom: 2px;
+    }
+    .problem-banner {
+      background: var(--navy);
+      color: #fff;
+      border-radius: 10px;
+      padding: 12px 15px;
+      margin-bottom: 12px;
+      font-size: 13.2px;
+      line-height: 1.5;
+    }
+    .problem-banner strong { color: #b8ef59; }
+    .problem-banner .p-label {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      background: rgba(255,255,255,0.14);
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+      letter-spacing: 0.03em;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      font-size: 13px;
+      line-height: 1.5;
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+    }
+    .callout.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+    .callout.danger { background: var(--danger-bg); border-color: var(--danger-line); color: var(--danger-ink); }
+    .callout.info { background: var(--info-bg); border-color: var(--info-line); color: var(--info-ink); }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      margin: 10px 0 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.6px;
+      background: #fff;
+    }
+    thead th {
+      background: var(--navy);
+      color: #fff;
+      font-weight: 700;
+      text-align: left;
+      padding: 9px 10px;
+      white-space: nowrap;
+      border-bottom: 1px solid #16222e;
+      font-size: 12px;
+    }
+    tbody td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      color: var(--ink-sub);
+      line-height: 1.45;
+    }
+    tbody tr:nth-child(even) td { background: #f9fbf9; }
+    tbody tr:last-child td { border-bottom: none; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--navy);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.25s ease;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Footer */
+    .doc-footer {
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 11.5px;
+      padding: 14px 10px;
+      border-top: 1px solid var(--line);
+      margin-top: 18px;
+    }
+
+
+    .container {
+      max-width: 1120px;
+      margin: 20px auto 36px;
+    }
+    .summary-sheet {
+      background: #fff;
+      border: 1px solid var(--line-strong);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+    }
+    .summary-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .summary-header h1 {
+      font-size: 20px;
+      margin: 4px 0 4px;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+    }
+    .summary-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+    .sum-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 11px;
+      margin-bottom: 11px;
+    }
+    .sum-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .mini-box {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: var(--surface-tint);
+      font-size: 12.2px;
+    }
+    .mini-box h4 {
+      margin: 0 0 6px;
+      font-size: 12.4px;
+      font-weight: 800;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .mini-box p, .mini-box ul, .mini-box ol {
+      font-size: 11.7px;
+      line-height: 1.44;
+      margin: 0;
+      color: var(--ink-sub);
+    }
+    .mini-box ul, .mini-box ol { padding-left: 16px; }
+    .mini-box li { margin-bottom: 2px; }
+    .compact-table { font-size: 11px; }
+    .compact-table thead th { padding: 6px 7px; font-size: 10.8px; }
+    .compact-table tbody td { padding: 5.5px 7px; line-height: 1.35; }
+
+    @media (max-width: 900px) {
+      .sum-grid-3 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .sum-grid-2 { grid-template-columns: 1fr; }
+      .summary-header { flex-direction: column; }
+      .summary-sheet { padding: 14px; }
+      .topbar { padding: 8px 12px; }
+      .brand-meta { display: none; }
+    }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+      html, body { background: #fff !important; }
+      .topbar, .toast, .no-print { display: none !important; }
+      .container { max-width: 100%; margin: 0; padding: 0; }
+      .summary-sheet {
+        border: none;
+        box-shadow: none;
+        padding: 0;
+      }
+      .summary-header h1 { font-size: 17px; }
+      .topic-box { font-size: 12px; padding: 8px 11px; margin-bottom: 9px; }
+      .problem-banner { font-size: 11.4px; padding: 9px 12px; margin-bottom: 9px; }
+      .sum-grid-2, .sum-grid-3 { gap: 8px; margin-bottom: 9px; }
+      .mini-box { padding: 8px 10px; }
+      .mini-box p, .mini-box ul, .mini-box ol { font-size: 10.3px; line-height: 1.36; }
+      .compact-table { font-size: 9.8px; }
+      .compact-table thead th { padding: 4.5px 5.5px; font-size: 9.8px; }
+      .compact-table tbody td { padding: 4.5px 5.5px; line-height: 1.3; }
+      .callout { font-size: 10px !important; padding: 7px 10px !important; margin-top: 7px !important; }
+      thead th, .problem-banner, .topic-box, .pill, .mini-box, .callout {
+        -webkit-print-color-adjust: exact; print-color-adjust: exact;
+      }
+      a { color: #16201a; border-bottom: none; }
+      .summary-sheet { break-inside: avoid; }
+    }
+
+  
+    /* 개선안 요약판 */
+    body { word-break: keep-all; overflow-wrap: anywhere; }
+    a { word-break: normal; }
+    .mini-box, .mini-box p, .mini-box ul, .mini-box ol { font-size: 13px; line-height: 1.5; }
+    .mini-box h2 { margin: 0 0 6px; font-size: 14.5px; color: var(--navy); }
+    .compact-table { font-size: 12.5px; }
+    .compact-table thead th { font-size: 12.5px; }
+    .topic-box { font-size: 15px; }
+    .topic-box .label { font-size: 12px; }
+    .result { border: 2px solid var(--ink); border-radius: 14px; overflow: hidden; background: #fff; }
+    .result .top { background: var(--accent-soft); padding: 9px 13px; font-weight: 800; font-size: 16px; line-height: 1.4; }
+    .result .top small { display: block; font-size: 12px; font-weight: 400; }
+    .result .row { border-top: 1px solid var(--line); padding: 6px 13px; font-size: 12.8px; line-height: 1.45; }
+    .result .row b { display: block; }
+    @media print {
+      .sum-grid-2 { grid-template-columns: 1fr 1fr; }
+      .mini-box, .mini-box p, .mini-box ul, .mini-box ol { font-size: 11px; line-height: 1.42; }
+      .mini-box h2 { font-size: 12.3px; margin-bottom: 4px; }
+      .compact-table, .compact-table thead th { font-size: 10.6px; }
+      .topic-box { font-size: 12.6px; }
+      .result .top { font-size: 13.5px; padding: 6px 10px; }
+      .result .top small, .result .row { font-size: 10.8px; }
+      .result .row { padding: 4px 10px; }
+      .result .top { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand"><span class="brand-dot" aria-hidden="true"></span><span class="brand-title">올리브영 입문자 성분 서비스 개선안 · 한 장 요약</span></div>
+      <div class="controls">
+        <a class="action-btn" href="oliveyoung_improvement_plan.html">개선안 전체 보기</a>
+        <button class="action-btn primary" id="btn-print" type="button">A4 1장 인쇄 / PDF 저장</button>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+    <article class="summary-sheet">
+      <div class="summary-header">
+        <div>
+          <h1>올리브영 입문자 성분 서비스 개선안 (한 장 요약)</h1>
+          <div class="summary-sub">12조 · 2026-12-22 · 비공식 학생 프로젝트 · “가정”은 우리가 임의로 정한 값</div>
+        </div>
+        <span class="pill pill-warn" style="flex-shrink:0;">조원 합의 전</span>
+      </div>
+
+      <div class="topic-box">
+        <span class="label">한 줄 결론</span>
+        가진 제품과 사려는 제품의 한국어 전성분을 비교해, <strong>이번에 안 사도 되는 제품과 아낀 금액</strong>을 알려 준다.
+      </div>
+
+      <div class="sum-grid-2">
+        <div class="mini-box">
+          <h2>1. 꼭 만들 기능 3개</h2>
+          <ol>
+            <li><strong>구매 보류 카드와 아낀 금액</strong><br>보류하는 이유를 한 문장으로 보여 준다.</li>
+            <li><strong>한국어 전성분 읽기</strong><br>핵심 성분 3개만 쉬운 말로 풀어 준다.</li>
+            <li><strong>“지금 있는 것으로 충분해요”</strong><br>빠진 단계가 있을 때만 그 단계를 알려 준다.</li>
+          </ol>
+          <p style="margin-top:6px;">성분 충돌 안내와 격일표는 보조 기능이다.</p>
+          <p style="margin-top:6px;"><strong>이용 흐름:</strong> 샘플 제품 검색 → 없으면 전성분 붙여 넣기 → 관리 목적 선택 → 결과. 무료이고 가입·설치·사진이 필요 없다.</p>
+        </div>
+        <div class="result" aria-label="결과 화면 예시">
+          <div class="top">3개 중 2개는 이번엔 안 사도 돼요<br>42,000원 아낄 수 있어요<small>정가 기준 · 가상 제품으로 만든 예시</small></div>
+          <div class="row"><b>⏸ 구매 보류 · 크림 B</b>가진 크림 A와 역할이 같아요.</div>
+          <div class="row"><b>⏸ 구매 보류 · 나이아신 세럼</b>고른 목적에는 없어도 돼요.</div>
+          <div class="row"><b>✓ 추천 · 레티놀 세럼</b>주름 관리 목적에 맞아요. 함량은 알 수 없어요.</div>
+          <div class="row"><b>! 함께 쓸 때 주의</b>AHA 토너와 날을 나눠 쓰세요. 선크림부터 준비하세요.</div>
+        </div>
+      </div>
+
+      <div class="sum-grid-2">
+        <div class="mini-box">
+          <h2>2. 데이터 모으기</h2>
+          <ul>
+            <li>제품 24개를 5명이 손으로 모으고, 다른 조원이 다시 확인한다.</li>
+            <li>전성분은 브랜드 공식 홈페이지나 포장에서 옮긴다. 둘이 다르면 포장을 따른다.</li>
+            <li>가격은 정가로 통일하고 확인한 날짜를 적는다.</li>
+            <li><strong>수집 전 확인:</strong> 올리브영 <a href="https://www.oliveyoung.co.kr/store/company/terms.do" target="_blank" rel="noopener">이용약관</a>은 승낙 없는 정보 복제와 목적 외 사용을 제한한다.</li>
+            <li>모르는 칸은 비워 둔다. 추측해서 채우지 않는다.</li>
+          </ul>
+        </div>
+        <div class="mini-box">
+          <h2>3. 판정하기</h2>
+          <ul>
+            <li>제품 단계 → 용도 → 핵심 성분 순서로 겹침을 본다.</li>
+            <li><strong>세안·크림·선크림</strong>은 단계와 용도로 비교한다. <a href="https://www.aad.org/awareness-campaigns/national-healthy-skin-month" target="_blank" rel="noopener">미국피부과학회</a>의 간단한 루틴을 따랐다.</li>
+            <li><strong>토너·세럼</strong>은 성분까지 비교한다.</li>
+            <li>결과는 추천 / 구매 보류 / 정보 부족 중 하나다. 주의 표시는 따로 붙인다.</li>
+            <li>점수는 화면에 보여 주지 않는다.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="compact-table">
+          <thead><tr><th scope="col">4. 성분 가중치 (가정)</th><th scope="col">예시</th><th scope="col">중요도</th><th scope="col">1% 이하로 추정되면</th></tr></thead>
+          <tbody>
+            <tr><td>소량으로도 효과가 큰 성분</td><td>레티놀, 살리실릭애씨드, 아데노신</td><td>1.0 (아데노신 0.5)</td><td>줄이지 않음. “함량은 알 수 없음” 표시</td></tr>
+            <tr><td>일정량이 필요한 성분</td><td>나이아신아마이드, 비타민C, AHA</td><td>1.0</td><td>×0.3 (순수 비타민C ×0.1)</td></tr>
+            <tr><td>진정·장벽 보조 / 소량 보조</td><td>판테놀 / 세라마이드</td><td>0.6 / 0.3</td><td>×0.3 / 줄이지 않음</td></tr>
+            <tr><td>단순 보습제 / 물·보존제</td><td>글리세린 / 정제수</td><td>0.05 / 0</td><td>×0.3 / 계산에서 제외</td></tr>
+            <tr><td>향료·알레르기 유발 성분</td><td>향료, 리날룰</td><td>0</td><td>위치와 상관없이 주의로 표시</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:12px; margin:0 0 11px; color:var(--ink-sub);">1% 이하 성분은 순서가 자유롭다(<a href="https://www.law.go.kr/flDownload.do?flSeq=56172525" target="_blank" rel="noopener">표시 기준</a>). 그래서 1% 위치는 추정만 하고, 어려우면 “불확실”로 둔다.</p>
+
+      <div class="sum-grid-2">
+        <div class="mini-box">
+          <h2>5. 기존 서비스와 비교</h2>
+          <ul>
+            <li><a href="https://blog.hwahae.co.kr/all/newsroom/news/15537" target="_blank" rel="noopener">화해</a>: 주의 성분과 조합을 안내한다. 빼기 안내는 <strong>확인 불가</strong>.</li>
+            <li><a href="https://myglowapp.app/can-i-mix-skincare-ingredients" target="_blank" rel="noopener">MyGlowApp</a>: 같은 계열은 하나만 고르라고 안내한다. v2의 1회 시험에서 한국어 성분표를 읽지 못했다.</li>
+            <li><a href="https://skinsort.com/dupes" target="_blank" rel="noopener">SkinSort</a>: 비슷하고 더 싼 제품을 찾아 준다. 가진 제품 기준의 구매 보류는 <strong>확인 불가</strong>.</li>
+          </ul>
+        </div>
+        <div class="mini-box">
+          <h2>6. 5일 계획</h2>
+          <ul>
+            <li><strong>1일:</strong> 약관 확인, 제품 후보와 데이터 형식 확정</li>
+            <li><strong>2일:</strong> 24개 수집과 검수</li>
+            <li><strong>3일:</strong> 입력부터 결과까지 연결</li>
+            <li><strong>4일:</strong> 47쌍 정답 비교, 입문자 3~5명 시험</li>
+            <li><strong>5일:</strong> 오류 수정, 배포, 발표</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout warn" style="margin:0; padding:10px 14px;">
+        <strong>아직 확인할 것:</strong> ① 핵심 결과를 “구매 보류 + 아낀 금액”으로 확정할지 ② 올리브영 순위·가격을 옮겨 적어도 되는지 ③ 화해 “내 사용템”이 겹치는 제품을 빼라고 하는지. 판정 규칙은 가상 제품으로만 시험했다.
+      </div>
+      <p style="font-size:12px; margin:8px 0 0; color:var(--ink-sub);">전성분만 보고 알려 주는 참고 정보다. 따가움이나 가려움이 이어지면 사용을 멈추고 피부과에서 상담한다.</p>
+    </article>
+  </main>
+  <script>document.getElementById('btn-print').addEventListener('click', () => window.print());</script>
+</body>
+</html>
