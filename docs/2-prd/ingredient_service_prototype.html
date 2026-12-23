@@ -1,0 +1,3445 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>성분 기반 추천 서비스 — 동작 시뮬레이터</title>
+  <style>
+    :root {
+      --desk-bg: #EEF1F6;
+      --surface: #FFFFFF;
+      --surface-soft: #F8FAFC;
+      --surface-muted: #F1F5F9;
+      --ink: #111827;
+      --ink-sub: #4B5563;
+      --ink-muted: #6B7280;
+      --line: #E5E7EB;
+      --line-strong: #CBD5E1;
+      --navy: #142238;
+      --navy-sub: #94A3B8;
+      --blue: #2563EB;
+      --blue-hover: #1D4ED8;
+      --blue-soft: #EFF6FF;
+      --blue-line: #BFDBFE;
+      --amber: #B45309;
+      --amber-soft: #FFFBEB;
+      --amber-line: #FDE68A;
+      --rose: #B91C1C;
+      --rose-soft: #FEF2F2;
+      --rose-line: #FECACA;
+      --emerald: #047857;
+      --emerald-soft: #ECFDF5;
+      --emerald-line: #A7F3D0;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-phone: 0 18px 46px rgba(15, 23, 42, 0.14);
+      --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--desk-bg);
+      color: var(--ink);
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    /* Top Studio Header */
+    .studio-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 20px;
+    }
+    .studio-bar-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .studio-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .studio-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--navy);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+    }
+    .studio-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .studio-meta {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      background: var(--surface-muted);
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    .studio-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mobile-mode-tabs {
+      display: none;
+      background: var(--surface-muted);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .mobile-mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-sub);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .mobile-mode-btn.active {
+      background: #fff;
+      color: var(--blue);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .btn-ghost {
+      border: 1px solid var(--line-strong);
+      background: #fff;
+      color: var(--ink-sub);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .btn-ghost:hover {
+      border-color: var(--ink);
+      color: var(--ink);
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      max-width: 1220px;
+      margin: 22px auto 40px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 404px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    /* Smartphone Mockup Frame (matches 목업 이미지.webp) */
+    .phone-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: sticky;
+      top: 72px;
+    }
+    .phone-frame {
+      width: 404px;
+      height: 764px;
+      background: #0F172A;
+      border-radius: 44px;
+      padding: 11px;
+      box-shadow: var(--shadow-phone);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .phone-screen {
+      flex: 1;
+      background: #FFFFFF;
+      border-radius: 34px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .status-bar {
+      height: 36px;
+      padding: 8px 22px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink);
+      background: #FFFFFF;
+      flex: 0 0 auto;
+    }
+    .dynamic-island {
+      width: 92px;
+      height: 22px;
+      background: #0F172A;
+      border-radius: 999px;
+      margin-top: -2px;
+    }
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      color: var(--ink);
+    }
+
+    /* Screen Container */
+    .app-screen {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+      background: #FFFFFF;
+    }
+    .app-screen.active {
+      display: flex;
+    }
+
+    .app-nav {
+      height: 48px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+      flex: 0 0 auto;
+      background: #FFFFFF;
+    }
+    .app-nav-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .app-nav-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+    }
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .icon-btn:hover { background: var(--surface-muted); }
+
+    .step-badge-mini {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      background: var(--surface-muted);
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* Step Progress Bar (Screen 02) */
+    .progress-track {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      padding: 8px 18px 2px;
+      background: #fff;
+      flex: 0 0 auto;
+    }
+    .progress-seg {
+      height: 3px;
+      border-radius: 999px;
+      background: #E2E8F0;
+      transition: background 0.2s;
+    }
+    .progress-seg.on { background: var(--blue); }
+
+    /* Scrollable App Body */
+    .app-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 18px 20px;
+      scrollbar-width: thin;
+      scrollbar-color: #CBD5E1 transparent;
+    }
+    .app-body::-webkit-scrollbar { width: 4px; }
+    .app-body::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
+
+    /* Bottom Dock inside Phone */
+    .app-footer-dock {
+      flex: 0 0 auto;
+      padding: 12px 18px 18px;
+      border-top: 1px solid var(--line);
+      background: #FFFFFF;
+    }
+
+    /* Caption under phone */
+    .phone-caption {
+      margin-top: 12px;
+      display: flex;
+      gap: 16px;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+    .phone-caption button {
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-bottom: 2px solid transparent;
+    }
+    .phone-caption button.active {
+      color: var(--blue);
+      border-bottom-color: var(--blue);
+    }
+
+    /* === SCREEN 01 === */
+    .s1-content {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+    }
+    .s1-hero {
+      margin-top: 26px;
+    }
+    .s1-headline {
+      font-size: 27px;
+      font-weight: 800;
+      line-height: 1.24;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+    .s1-sub {
+      font-size: 13.5px;
+      line-height: 1.56;
+      color: var(--ink-sub);
+      margin-bottom: 26px;
+    }
+    .navy-card {
+      background: var(--navy);
+      color: #FFFFFF;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 10px 24px rgba(20, 34, 56, 0.16);
+    }
+    .navy-kicker {
+      font-size: 11px;
+      color: var(--navy-sub);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .navy-main {
+      font-size: 16.5px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 14px;
+      color: #FFFFFF;
+    }
+    .navy-divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.14);
+      margin-bottom: 14px;
+    }
+    .navy-line {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #F8FAFC;
+      margin-bottom: 8px;
+    }
+    .navy-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #CBD5E1;
+    }
+    .s1-quick-hint {
+      margin-top: 16px;
+      padding: 11px 13px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      font-size: 12px;
+      color: var(--ink-sub);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .s1-quick-hint button {
+      border: none;
+      background: transparent;
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* Buttons */
+    .btn-primary {
+      width: 100%;
+      height: 48px;
+      border: none;
+      border-radius: 12px;
+      background: var(--blue);
+      color: #FFFFFF;
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+    .btn-primary:hover { background: var(--blue-hover); }
+    .btn-primary:active { transform: scale(0.99); }
+
+    .btn-secondary {
+      width: 100%;
+      height: 44px;
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      background: #FFFFFF;
+      color: var(--ink);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-secondary:hover {
+      background: var(--surface-soft);
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
+    .fine-print {
+      text-align: center;
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      margin-top: 9px;
+      line-height: 1.4;
+    }
+
+    /* === SCREEN 02 === */
+    .s2-headline {
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.28;
+      margin-bottom: 12px;
+      color: var(--ink);
+    }
+    .bucket-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-muted);
+      padding: 3px;
+      border-radius: 10px;
+      margin-bottom: 11px;
+    }
+    .bucket-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-sub);
+      font-size: 12.2px;
+      font-weight: 700;
+      padding: 7px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .bucket-btn.active {
+      background: #FFFFFF;
+      color: var(--ink);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .bucket-btn.active.cand-mode { color: var(--blue); }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-bottom: 9px;
+    }
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      color: var(--ink-muted);
+      pointer-events: none;
+      display: inline-flex;
+    }
+    .search-input {
+      width: 100%;
+      height: 42px;
+      padding: 0 34px 0 36px;
+      border: 1.5px solid var(--line-strong);
+      border-radius: 11px;
+      font-size: 13px;
+      color: var(--ink);
+      background: #FFFFFF;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .search-input:focus { border-color: var(--blue); }
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: 999px;
+      background: #E2E8F0;
+      color: #475569;
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .search-clear.show { display: inline-flex; }
+
+    .brand-scroll {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      scrollbar-width: none;
+    }
+    .brand-scroll::-webkit-scrollbar { display: none; }
+    .brand-chip {
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      color: var(--ink-sub);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+    .brand-chip.active {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #FFFFFF;
+    }
+
+    /* Catalog picker list */
+    .picker-list {
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      max-height: 158px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+      background: #FFFFFF;
+      scrollbar-width: thin;
+    }
+    .picker-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8.5px 11px;
+      border-bottom: 1px solid #F1F5F9;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .picker-item:last-child { border-bottom: none; }
+    .picker-item:hover { background: var(--surface-soft); }
+    .picker-item.selected-owned { background: #F1F5F9; }
+    .picker-item.selected-cand { background: var(--blue-soft); }
+    .picker-main { min-width: 0; flex: 1; }
+    .picker-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      margin-bottom: 1px;
+    }
+    .picker-name {
+      font-size: 12.2px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .picker-price {
+      font-size: 11px;
+      color: var(--ink-sub);
+      margin-top: 1px;
+    }
+    .mini-pill {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .mini-pill.full { background: var(--emerald-soft); color: var(--emerald); }
+    .mini-pill.front { background: var(--surface-muted); color: var(--ink-muted); }
+    .mini-pill.bundle { background: var(--amber-soft); color: var(--amber); }
+
+    .picker-check {
+      flex: 0 0 auto;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--line-strong);
+      background: #fff;
+      color: var(--ink-sub);
+    }
+    .picker-item.selected-owned .picker-check {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #fff;
+    }
+    .picker-item.selected-cand .picker-check {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+
+    /* Selected removable chips */
+    .selected-chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+      min-height: 8px;
+    }
+    .sel-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 8px;
+      max-width: 100%;
+    }
+    .sel-chip.owned {
+      background: #F1F5F9;
+      border: 1px solid #CBD5E1;
+      color: var(--navy);
+    }
+    .sel-chip.cand {
+      background: var(--blue-soft);
+      border: 1px solid var(--blue-line);
+      color: var(--blue);
+    }
+    .sel-chip span.chip-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 240px;
+    }
+    .sel-chip button {
+      border: none;
+      background: transparent;
+      color: inherit;
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 1px;
+      opacity: 0.75;
+    }
+    .sel-chip button:hover { opacity: 1; }
+
+    /* Custom paste accordion */
+    .paste-box {
+      border: 1px dashed var(--line-strong);
+      border-radius: 10px;
+      margin-bottom: 14px;
+      background: var(--surface-soft);
+      overflow: hidden;
+    }
+    .paste-toggle {
+      width: 100%;
+      border: none;
+      background: transparent;
+      padding: 8px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.8px;
+      font-weight: 700;
+      color: var(--ink-sub);
+      cursor: pointer;
+    }
+    .paste-body {
+      display: none;
+      padding: 0 11px 11px;
+      border-top: 1px solid var(--line);
+      background: #FFFFFF;
+    }
+    .paste-body.open { display: block; padding-top: 10px; }
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+    .preset-chip {
+      border: 1px solid var(--blue-line);
+      background: var(--blue-soft);
+      color: var(--blue);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .mini-input, .mini-textarea {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      color: var(--ink);
+      margin-bottom: 6px;
+      outline: none;
+    }
+    .mini-textarea {
+      min-height: 62px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+    .mini-input:focus, .mini-textarea:focus { border-color: var(--blue); }
+    .mini-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .btn-mini-add {
+      width: 100%;
+      border: none;
+      background: var(--navy);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    /* Filter Chip Groups */
+    .filter-group { margin-bottom: 13px; }
+    .filter-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .filter-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .f-chip {
+      border: 1px solid var(--line-strong);
+      background: #FFFFFF;
+      color: var(--ink-sub);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6.5px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.12s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .f-chip:hover { border-color: var(--blue); color: var(--blue); }
+    .f-chip.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #FFFFFF;
+    }
+
+    /* === SCREEN 03 === */
+    .metric-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.1fr;
+      border-bottom: 1px solid var(--line);
+      background: #FFFFFF;
+      padding: 11px 10px;
+      flex: 0 0 auto;
+    }
+    .metric-cell {
+      text-align: center;
+      padding: 0 6px;
+      border-right: 1px solid var(--line);
+    }
+    .metric-cell:last-child { border-right: none; }
+    .metric-val {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .metric-val.blue { color: var(--blue); }
+    .metric-val.amber { color: var(--amber); }
+    .metric-val.rose { color: var(--rose); }
+    .metric-val.emerald { color: var(--emerald); }
+    .metric-sub {
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      margin-top: 1px;
+      white-space: nowrap;
+    }
+
+    .verdict-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 13px;
+      margin-bottom: 12px;
+    }
+    .verdict-box.enough {
+      background: var(--emerald-soft);
+      border-color: var(--emerald-line);
+    }
+    .verdict-box.hold {
+      background: var(--amber-soft);
+      border-color: var(--amber-line);
+    }
+    .verdict-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+    .verdict-reason {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--ink-sub);
+    }
+
+    .result-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 12px;
+    }
+    .r-tab {
+      border: none;
+      background: transparent;
+      padding: 8px 4px;
+      font-size: 12.8px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+    }
+    .r-tab.active {
+      color: var(--blue);
+      border-bottom-color: var(--blue);
+    }
+
+    .res-card {
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 12px 13px;
+      margin-bottom: 10px;
+      background: #FFFFFF;
+      box-shadow: var(--shadow-card);
+    }
+    .res-card.hold-card {
+      border-color: var(--amber-line);
+      background: #FFFCF5;
+    }
+    .res-card.rec-card {
+      border-color: var(--blue-line);
+    }
+    .res-card.schedule-card {
+      border-color: var(--rose-line);
+      background: var(--rose-soft);
+    }
+    .res-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .status-tag {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .status-tag.owned { background: #F1F5F9; color: var(--navy); }
+    .status-tag.rec { background: var(--blue-soft); color: var(--blue); }
+    .status-tag.hold { background: #FEF3C7; color: var(--amber); }
+    .status-tag.warn { background: #FEE2E2; color: var(--rose); }
+    .status-tag.enough { background: var(--emerald-soft); color: var(--emerald); }
+
+    .grade-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--ink-sub);
+      background: #fff;
+      white-space: nowrap;
+    }
+    .res-card-name {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.32;
+      margin-bottom: 3px;
+    }
+    .res-card-reason {
+      font-size: 11.8px;
+      line-height: 1.48;
+      color: var(--ink-sub);
+      margin-bottom: 8px;
+    }
+
+    /* Zone A / B Visual Bar */
+    .zone-bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-soft);
+      border: 1px solid #EEF2F6;
+      border-radius: 8px;
+      padding: 7px 9px;
+      margin-bottom: 6px;
+    }
+    .zone-blocks {
+      display: flex;
+      gap: 2.5px;
+      flex: 0 0 68px;
+    }
+    .zblk {
+      flex: 1;
+      height: 10px;
+      border-radius: 2px;
+      background: #E2E8F0;
+    }
+    .zblk.zone-a { background: var(--blue); }
+    .zblk.zone-front { background: #64748B; }
+    .zblk.zone-unc { background: #CBD5E1; border: 1px dashed #64748B; }
+    .zblk.zone-b { background: #E2E8F0; }
+    .zone-text {
+      font-size: 10.8px;
+      color: var(--ink-sub);
+      line-height: 1.35;
+      min-width: 0;
+    }
+
+    .acc-btn {
+      border: none;
+      background: transparent;
+      color: var(--blue);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 3px 0 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .acc-panel {
+      display: none;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+      font-size: 11px;
+      color: var(--ink-sub);
+      line-height: 1.48;
+    }
+    .acc-panel.open { display: block; }
+    .ing-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin: 6px 0;
+    }
+    .ing-tag {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      line-height: 1.35;
+      border: 1px solid transparent;
+    }
+    .ing-tag.a { background: var(--blue-soft); color: var(--blue); border-color: var(--blue-line); font-weight: 700; }
+    .ing-tag.front { background: #F1F5F9; color: var(--navy); border-color: #CBD5E1; font-weight: 600; }
+    .ing-tag.unc { background: #F8FAFC; color: #475569; border: 1px dashed #94A3B8; }
+    .ing-tag.b { background: #F8FAFC; color: #64748B; border-color: #E2E8F0; }
+    .ing-tag.noise { background: var(--rose-soft); color: var(--rose); border-color: var(--rose-line); font-weight: 700; }
+
+    .schedule-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-top: 6px;
+    }
+    .sched-day {
+      background: #FFFFFF;
+      border: 1px solid var(--rose-line);
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 11px;
+    }
+    .sched-day strong { display: block; color: var(--rose); margin-bottom: 2px; font-size: 10.5px; }
+
+    .notice-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 11px;
+      line-height: 1.48;
+      color: var(--ink-sub);
+      margin-top: 8px;
+    }
+    .notice-box.warn {
+      background: var(--amber-soft);
+      border-color: var(--amber-line);
+      color: #92400E;
+    }
+    .source-link {
+      color: var(--blue);
+      text-decoration: none;
+      border-bottom: 1px solid rgba(37, 99, 235, 0.3);
+      font-weight: 600;
+    }
+
+    .res-footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .res-total-label { font-size: 12px; font-weight: 700; color: var(--ink-sub); }
+    .res-total-val { font-size: 14px; font-weight: 800; color: var(--ink); }
+    .res-recheck-btn {
+      border: 1px solid var(--line-strong);
+      background: #fff;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .res-recheck-btn:hover { border-color: var(--blue); color: var(--blue); }
+    .safety-foot {
+      font-size: 9.8px;
+      color: var(--ink-muted);
+      line-height: 1.42;
+      text-align: center;
+    }
+
+    /* === RIGHT COMPANION PANEL: LIVE 5-STEP WORKFLOW === */
+    .inspector-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .panel-card {
+      background: #FFFFFF;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-card);
+    }
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .panel-head h2 {
+      font-size: 15.5px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .panel-head p {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    /* Quick Scenario Buttons */
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px;
+    }
+    .scen-btn {
+      text-align: left;
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      border-radius: 11px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: 0.14s ease;
+    }
+    .scen-btn:hover {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+    .scen-btn strong {
+      display: block;
+      font-size: 12.2px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 2px;
+    }
+    .scen-btn span {
+      display: block;
+      font-size: 10.8px;
+      color: var(--ink-muted);
+      line-height: 1.38;
+    }
+
+    /* 5-Step Flow Cards */
+    .wf-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .wf-step {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 11px 13px;
+      background: #FFFFFF;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .wf-step.active {
+      border-color: var(--blue);
+      background: #F8FAFF;
+    }
+    .wf-step.done {
+      border-color: #CBD5E1;
+      background: #FFFFFF;
+    }
+    .wf-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .wf-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .wf-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--surface-muted);
+      color: var(--ink-sub);
+    }
+    .wf-step.active .wf-num {
+      background: var(--blue);
+      color: #FFFFFF;
+    }
+    .wf-step.done .wf-num {
+      background: var(--navy);
+      color: #FFFFFF;
+    }
+    .wf-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .wf-status {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+    .wf-step.active .wf-status { color: var(--blue); }
+    .wf-step.done .wf-status { color: var(--emerald); }
+    .wf-desc {
+      font-size: 11.8px;
+      color: var(--ink-sub);
+      line-height: 1.45;
+    }
+    .wf-live {
+      margin-top: 7px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface-soft);
+      border: 1px solid #E2E8F0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      color: #1E293B;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Scope / Won't do compact strip */
+    .guard-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .guard-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 11.5px;
+      color: var(--ink-sub);
+    }
+    .guard-box strong {
+      display: block;
+      font-size: 11.8px;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+    .guard-box ul { padding-left: 15px; line-height: 1.5; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--navy);
+      color: #FFFFFF;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.22s ease;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
+      z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        margin: 14px auto 30px;
+        padding: 0 12px;
+      }
+      .mobile-mode-tabs { display: inline-flex; }
+      .phone-column { position: static; }
+      .phone-frame {
+        width: 100%;
+        max-width: 420px;
+        height: calc(100vh - 118px);
+        min-height: 620px;
+        border-radius: 24px;
+        padding: 6px;
+      }
+      .phone-screen { border-radius: 19px; }
+      .status-bar { display: none; }
+      .workspace.mobile-view-phone .inspector-col { display: none; }
+      .workspace.mobile-view-flow .phone-column { display: none; }
+      .guard-grid { grid-template-columns: 1fr; }
+      .studio-meta { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Studio Header -->
+  <header class="studio-bar">
+    <div class="studio-bar-inner">
+      <div class="studio-title-wrap">
+        <span class="studio-logo" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/>
+          </svg>
+        </span>
+        <span class="studio-title">성분 기반 추천 서비스</span>
+        <span class="studio-meta">5개 브랜드 · 에센스(앰플·세럼) 13종 · 동작 시뮬레이터</span>
+      </div>
+      <div class="studio-actions">
+        <div class="mobile-mode-tabs" role="tablist" aria-label="화면 전환">
+          <button class="mobile-mode-btn active" type="button" data-mobile-view="phone">시안 화면</button>
+          <button class="mobile-mode-btn" type="button" data-mobile-view="flow">동작 원리</button>
+        </div>
+        <button class="btn-ghost" type="button" id="btn-reset-all">초기화</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace mobile-view-phone" id="workspace">
+
+    <!-- LEFT: Interactive Smartphone Prototype -->
+    <section class="phone-column" aria-label="모바일 시안 시뮬레이터">
+      <div class="phone-frame">
+        <div class="phone-screen">
+          <!-- Mock iOS Status Bar -->
+          <div class="status-bar" aria-hidden="true">
+            <span>11:12</span>
+            <div class="dynamic-island"></div>
+            <div class="status-icons">
+              <svg width="13" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="1" y="8" width="2.5" height="3" rx="0.6"/><rect x="5" y="5.5" width="2.5" height="5.5" rx="0.6"/><rect x="9" y="3" width="2.5" height="8" rx="0.6"/><rect x="13" y="0.5" width="2.5" height="10.5" rx="0.6"/></svg>
+              <svg width="18" height="10" viewBox="0 0 22 11" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1" y="1" width="17" height="9" rx="2"/><rect x="3" y="3" width="12" height="5" rx="0.8" fill="currentColor" stroke="none"/><path d="M20 3.5v4" stroke-linecap="round"/></svg>
+            </div>
+          </div>
+
+          <!-- ==================== SCREEN 01: 진입 & 초기 안내 ==================== -->
+          <div class="app-screen active" id="screen-1">
+            <div class="app-nav">
+              <div class="app-nav-left">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/>
+                </svg>
+                <span class="app-nav-title">성분 기반 추천 서비스</span>
+              </div>
+              <span class="step-badge-mini">비공식 데모</span>
+            </div>
+
+            <div class="app-body">
+              <div class="s1-content">
+                <div class="s1-hero">
+                  <h1 class="s1-headline">화장품 이름만 입력하면<br>성분 조합을 분석해요</h1>
+                  <p class="s1-sub">
+                    메디힐·토리든·라운드랩·달바·닥터지 에센스·앰플·세럼 전성분 기준.<br>
+                    쓰던 제품과 잘 맞는 조합을 추천하고, 겹치면 보류·충분해요를 알려 드려요.
+                  </p>
+
+                  <div class="navy-card">
+                    <div class="navy-kicker">분석 결과 구성 (숫자 궁합 점수 없음)</div>
+                    <div class="navy-main">추천 · 보류 · 충분해요 판정</div>
+                    <div class="navy-divider"></div>
+                    <div class="navy-line">1% 이하·착향제 가중치 0(w=0) 분리</div>
+                    <div class="navy-check">
+                      <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="#93C5FD" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>
+                      <span>공개 전성분 · 근거 한 문장 · 피부과 상담 선</span>
+                    </div>
+                  </div>
+
+                  <div class="s1-quick-hint">
+                    <span>어떻게 동작하는지 바로 보고 싶다면?</span>
+                    <button type="button" id="btn-s1-demo">샘플로 실행 →</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="app-footer-dock">
+              <button class="btn-primary" type="button" id="btn-start">
+                내 화장품으로 시작하기
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+              </button>
+              <p class="fine-print">공개 전성분 정보 기준 · 비공식 독립 데모 · 5개 브랜드 에센스 특화</p>
+            </div>
+          </div>
+
+          <!-- ==================== SCREEN 02: 품목별 입력 ==================== -->
+          <div class="app-screen" id="screen-2">
+            <div class="app-nav">
+              <div class="app-nav-left">
+                <button class="icon-btn" type="button" id="btn-back-1" aria-label="처음으로">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                </button>
+                <span class="app-nav-title">내 화장품 입력</span>
+              </div>
+              <span class="step-badge-mini">에센스·앰플·세럼</span>
+            </div>
+
+            <div class="progress-track" aria-hidden="true">
+              <div class="progress-seg on"></div>
+              <div class="progress-seg on"></div>
+              <div class="progress-seg"></div>
+            </div>
+
+            <div class="app-body">
+              <h2 class="s2-headline">지금 쓰는 화장품 이름을<br>선택하거나 검색해 주세요</h2>
+
+              <!-- Bucket switch: Owned vs Candidate -->
+              <div class="bucket-toggle" role="tablist">
+                <button class="bucket-btn active" type="button" id="tab-bucket-owned">쓰던 화장품 (보유) · <span id="cnt-owned">0</span></button>
+                <button class="bucket-btn" type="button" id="tab-bucket-cand">사려는 제품 (후보) · <span id="cnt-cand">0</span></button>
+              </div>
+
+              <!-- Search Input -->
+              <div class="search-box">
+                <span class="search-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                </span>
+                <input class="search-input" id="search-input" type="text" placeholder="예: 토리든 밸런스풀, 메디힐, 닥터지..." autocomplete="off" />
+                <button class="search-clear" id="search-clear" type="button" aria-label="검색어 지우기">×</button>
+              </div>
+
+              <!-- Brand filter chips -->
+              <div class="brand-scroll" id="brand-filter-bar"></div>
+
+              <!-- Product Picker List -->
+              <div class="picker-list" id="picker-list"></div>
+
+              <!-- Selected Chips -->
+              <div class="selected-chips-wrap" id="selected-chips"></div>
+
+              <!-- Auxiliary Paste Accordion -->
+              <div class="paste-box">
+                <button class="paste-toggle" type="button" id="btn-toggle-paste">
+                  <span>+ 전성분 원문 직접 붙여넣기 (보조 · 예외 테스트)</span>
+                  <span id="paste-arrow">▾</span>
+                </button>
+                <div class="paste-body" id="paste-body">
+                  <div class="preset-row">
+                    <button class="preset-chip" type="button" data-preset="noise">오기재 문구 테스트</button>
+                    <button class="preset-chip" type="button" data-preset="retinol">레티놀 1.2% 샘플</button>
+                    <button class="preset-chip" type="button" data-preset="aha">AHA 5% + 향료</button>
+                  </div>
+                  <div class="mini-row-2">
+                    <input class="mini-input" id="custom-name" type="text" placeholder="제품명 (예: 테스트 세럼)" style="margin-bottom:0;" />
+                    <input class="mini-input" id="custom-price" type="number" placeholder="가격(원, 선택)" min="0" step="100" style="margin-bottom:0;" />
+                  </div>
+                  <textarea class="mini-textarea" id="custom-raw" placeholder="쉼표로 구분된 한국어 전성분을 붙여 넣어 주세요."></textarea>
+                  <button class="btn-mini-add" type="button" id="btn-add-custom">현재 탭(보유/후보)에 추가</button>
+                </div>
+              </div>
+
+              <!-- Goal chips -->
+              <div class="filter-group">
+                <div class="filter-label">관리 목적</div>
+                <div class="filter-chips" id="goal-chips"></div>
+              </div>
+
+              <!-- Budget chips -->
+              <div class="filter-group">
+                <div class="filter-label">예산 범위</div>
+                <div class="filter-chips" id="budget-chips"></div>
+              </div>
+
+              <!-- Fragrance chips -->
+              <div class="filter-group" style="margin-bottom: 4px;">
+                <div class="filter-label">향료 회피 조건</div>
+                <div class="filter-chips" id="fragrance-chips"></div>
+              </div>
+            </div>
+
+            <div class="app-footer-dock">
+              <button class="btn-primary" type="button" id="btn-analyze">제품으로 분석하기</button>
+              <button class="btn-secondary" type="button" id="btn-goal-only">제품 없이 고민으로 추천받기</button>
+            </div>
+          </div>
+
+          <!-- ==================== SCREEN 03: 조합 추천 결과 ==================== -->
+          <div class="app-screen" id="screen-3">
+            <div class="app-nav">
+              <div class="app-nav-left">
+                <button class="icon-btn" type="button" id="btn-back-2" aria-label="입력으로 돌아가기">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                </button>
+                <span class="app-nav-title">성분 분석 결과</span>
+              </div>
+              <button class="icon-btn" type="button" id="btn-copy-result" title="결과 텍스트 복사" aria-label="결과 복사">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+              </button>
+            </div>
+
+            <div class="metric-strip" id="result-metrics"></div>
+
+            <div class="app-body">
+              <div class="verdict-box" id="verdict-box"></div>
+
+              <div class="result-tabs" role="tablist">
+                <button class="r-tab active" type="button" data-rtab="combo">추천·보류 조합</button>
+                <button class="r-tab" type="button" data-rtab="detail">내 제품 분석</button>
+              </div>
+
+              <div id="result-content-combo"></div>
+              <div id="result-content-detail" style="display:none;"></div>
+            </div>
+
+            <div class="app-footer-dock">
+              <div class="res-footer-row">
+                <div>
+                  <div class="res-total-label" id="res-foot-label">추천 조합</div>
+                  <div class="res-total-val" id="res-foot-val">0원</div>
+                </div>
+                <button class="res-recheck-btn" type="button" id="btn-recheck">다시 입력하기</button>
+              </div>
+              <p class="safety-foot">2026.12.23 확인 · 공개 전성분 참고 정보 · 비공식 독립 데모<br>이상 반응 지속 시 사용을 중단하고 피부과 전문의와 상담하세요.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="phone-caption" role="tablist" aria-label="시안 화면 바로가기">
+        <button type="button" class="active" data-jump="1">01 진입 &amp; 초기 안내</button>
+        <button type="button" data-jump="2">02 품목별 입력</button>
+        <button type="button" data-jump="3">03 조합 추천 결과</button>
+      </div>
+    </section>
+
+    <!-- RIGHT: Companion Live Workflow Inspector -->
+    <aside class="inspector-col" aria-label="프로그램 동작 원리 패널">
+      <!-- Quick Scenario Runner -->
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>1클릭 시나리오 테스트</h2>
+            <p>버튼을 누르면 시안 화면에 데이터가 자동으로 들어가고, 아래 5단계 로직이 실시간 실행됩니다.</p>
+          </div>
+        </div>
+        <div class="scenario-grid">
+          <button class="scen-btn" type="button" data-scenario="goal_only">
+            <strong>① 고민만으로 추천</strong>
+            <span>제품 없이 ‘수분·보습’ · 2만 원 이하</span>
+          </button>
+          <button class="scen-btn" type="button" data-scenario="complement">
+            <strong>② 보완 조합 추천</strong>
+            <span>다이브인 미스트 보유 · ‘피지·모공’</span>
+          </button>
+          <button class="scen-btn" type="button" data-scenario="same_formula">
+            <strong>③ 동일 처방 보류(충분해요)</strong>
+            <span>메디힐 단품 보유 + 50+50ml 기획</span>
+          </button>
+          <button class="scen-btn" type="button" data-scenario="role_overlap">
+            <strong>④ 앞단 역할 중복 주의</strong>
+            <span>밸런스풀 보유 + 닥터지 히알 시카</span>
+          </button>
+          <button class="scen-btn" type="button" data-scenario="noise_alt">
+            <strong>⑤ 오기재 격리 · 격일 분리</strong>
+            <span>‘메시지 보내기’ + 레티놀·AHA</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live 5-Step Workflow Execution Log -->
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>프로그램 동작 과정 (기획서 5단계 실시간 확인)</h2>
+            <p>첨부하신 기획서의 워크플로 순서대로 파서·판정 엔진이 실제로 계산한 중간 값을 보여 줍니다.</p>
+          </div>
+        </div>
+        <div class="wf-list" id="workflow-log"></div>
+      </div>
+
+      <!-- Scope & Won't-Do Guard -->
+      <div class="panel-card">
+        <div class="guard-grid">
+          <div class="guard-box">
+            <strong>적용된 데모 범위</strong>
+            <ul>
+              <li>브랜드 5개: 메디힐 · 토리든 · 라운드랩 · 달바 · 닥터지</li>
+              <li>카테고리 1개: 에센스 (앰플·세럼·에센스형 미스트)</li>
+              <li>전체 전성분 확보 2종 + 앞단 확인 11종 투명 구분</li>
+            </ul>
+          </div>
+          <div class="guard-box">
+            <strong>하지 않을 것 4가지 (준수 중)</strong>
+            <ul>
+              <li>사진으로 피부 분석하기 (미구현)</li>
+              <li>올리브영 전 상품 자동 수집 (미구현)</li>
+              <li>실시간 가격과 재고 연동 (미구현)</li>
+              <li>회원가입 · 서버 전송 (미구현, localStorage 전용)</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+       * 1. Embedded Catalog (5 Brands, Essence/Serum/Ampoule, 13 SKUs)
+       * ===================================================================== */
+      const CATALOG = [
+  {
+    "product_id": "MDH-MADECA-50",
+    "formula_id": "FRM-MDH-MADECA-DERMA",
+    "brand": "메디힐",
+    "name": "마데카소사이드 더마 세럼 50ml",
+    "sub_type": "세럼",
+    "volume_label": "50ml 단품",
+    "category": "essence",
+    "usage_type": "leave_on",
+    "price_krw": 26000,
+    "regular_price_krw": 26000,
+    "price_source": "올리브영 온라인몰 (2026-12-23 검색)",
+    "data_status": "front_only",
+    "total_ingredients_note": "포장 총 42개 중 앞단 6개 확인",
+    "has_fragrance_listed": false,
+    "disclosed_concentration": {},
+    "claim_goals": [
+      "진정·장벽",
+      "흔적·미백"
+    ],
+    "ingredients_raw": "정제수, 글리세린, 부틸렌글라이콜, 프로판다이올, 나이아신아마이드, 아이소펜틸다이올",
+    "source_url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000261743",
+    "ingredient_source_url": "https://medihealshop.com/product/%EB%A7%88%EB%8D%B0%EC%B9%B4%EC%86%8C%EC%82%AC%EC%9D%B4%EB%93%9C-%EB%8D%94%EB%A7%88-%EC%84%B8%EB%9F%BC-50ml/1861/",
+    "updated_at": "2026-12-23",
+    "note": "검색 스니펫으로 앞단 6개만 확인되어 1% 경계 미확정(보수 처리). 뒷단은 용기 라벨 대조 권장."
+  },
+  {
+    "product_id": "MDH-MADECA-50X2",
+    "formula_id": "FRM-MDH-MADECA-DERMA",
+    "brand": "메디힐",
+    "name": "마데카소사이드 더마 세럼 50ml+50ml 기획",
+    "sub_type": "세럼",
+    "volume_label": "50ml×2 (+10ml)",
+    "category": "essence",
+    "usage_type": "leave_on",
+    "price_krw": 23900,
+    "regular_price_krw": 43000,
+    "price_source": "올리브영 온라인몰 세일·쿠폰 최적가 (2026-12-23 검색, ~26.12.27 쿠폰)",
+    "data_status": "front_only",
+    "total_ingredients_note": "단품과 동일 처방(formula_id 묶음) · 앞단 6개 확인",
+    "has_fragrance_listed": false,
+    "disclosed_concentration": {},
+    "claim_goals": [
+      "진정·장벽",
+      "흔적·미백"
+    ],
+    "ingredients_raw": "정제수, 글리세린, 부틸렌글라이콜, 프로판다이올, 나이아신아마이드, 아이소펜틸다이올",
+    "source_url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000001004668",
+    "ingredient_source_url": "https://medihealshop.com/product/%EB%A7%88%EB%8D%B0%EC%B9%B4%EC%86%8C%EC%82%AC%EC%9D%B4%EB%93%9C-%EB%8D%94%EB%A7%88-%EC%84%B8%EB%9F%BC-50ml/1861/",
+    "updated_at": "2026-12-23",
+    "note": "단품(50ml)과 동일 처방 기획세트로 중복 구매 보류 시연 지원."
+  },
+  {
+    "product_id": "MDH-VITAC-40",
+    "formula_id": "FRM-MDH-VITAC-BRIGHT",
+    "brand": "메디힐",
+    "name": "비타민씨 브라이트닝 세럼 40ml",
+    "sub_type": "세럼",
+    "volume_label": "40ml 단품",
+    "category": "essence",
+    "usage_type": "leave_on",
+    "price_krw": 14600,
+    "regular_price_krw": 22000,
+    "price_source": "올리브영 온라인몰 최적가 (2026-12-23 검색, ~26.12.30)",
+    "data_status": "front_only",
+    "total_ingredients_note": "앞단 5개 + 나이아신아마이드 3% 표기 확인",
+    "has_fragrance_listed": false,
+    "disclosed_concentration": {
+      "나이아신아마이드": 3.0
+    },
+    "claim_goals": [
+      "흔적·미백",
+      "피지·모공"
+    ],
+    "ingredients_raw": "정제수, 글리세린, 부틸렌글라이콜, 베타인, 나이아신아마이드",
+    "source_url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000192699",
+    "ingredient_source_url": "https://m.medihealshop.com/product/%EB%B9%84%ED%83%80%EB%AF%BC%EC%94%A8-%EB%B8%8C%EB%9D%BC%EC%9D%B4%ED%8A%B8%EB%8B%9D-%EC%84%B8%EB%9F%BC-40ml/521/",
+    "updated_at": "2026-12-23",
+    "note": "나이아신아마이드 3%(30,000ppm) 표기로 1~5번 구간 A(w=1) 근거 확보. 전체 41개 중 뒷단은 라벨 대조 권장."
+  },
+  {
+    "product_id": "TRD-BAL-50",
+    "formula_id": "FRM-TRD-BALANCEFUL-SERUM",
+    "brand": "토리든",
+    "name": "밸런스풀 시카 컨트롤 세럼 50ml",
+    "sub_type": "세럼",
+    "volume_label": "50ml 단품",
+    "category": "essence",
+    "usage_type": "leave_on",
+    "price_krw": 23000,
+    "regular_price_krw": 23000,
+    "price_source": "올리브영 온라인몰 (2026-12-23 검색 · 공식몰 판매가 17,900원)",
+    "data_status": "full_verified",
+    "total_ingredients_note": "전성분 55개 전체 확보 (향료 표기 없음)",
+    "has_fragrance_listed": false,
+    "disclosed_concentration": {
+      "판테놀": 1.1,
+      "아시아티코사이드": 0.00036
+    },
+    "claim_goals": [
+      "진정·장벽",
+      "피지·모공"
+    ],
+    "ingredients_raw": "정제수, 글리세린, 프로판다이올, 다이프로필렌글라이콜, 나이아신아마이드, 1,2-헥산다이올, 판테놀, 병풀추출물, 마데카식애씨드, 아시아티코사이드, 아시아틱애씨드, 마데카소사이드, 알란토인, 쓴풀추출물, 푸른연꽃추출물, 락토바실러스발효물, 접시꽃추출물, 소듐하이알루로네이트, 하이드롤라이즈드하이알루로닉애씨드, 하이알루로닉애씨드, 하이드록시프로필트라이모늄하이알루로네이트, 포타슘하이알루로네이트, 소듐하이알루로네이트크로스폴리머, 소듐아세틸레이티드하이알루로네이트, 징크하이드롤라이즈드하이알루로네이트, 칼슘판토테네이트, 석시닉애씨드, 글루코닉애씨드, 카프릴로일살리실릭애씨드, 징크피씨에이, 팔미토일다이펩타이드-7, 다이펩타이드-2, 다이포타슘글리시리제이트, 펜틸렌글라이콜, 소듐스테아로일글루타메이트, 아세틸글루코사민, 글리세릴글루코사이드, 아이소펜틸다이올, 2,3-부탄다이올, 옥틸도데칸올, 글리세릴아크릴레이트/아크릴릭애씨드코폴리머, 피브이엠/엠에이코폴리머, 카프로익애씨드, 폴리글리세릴-4올리에이트, 솔비탄스테아레이트, 폴리글리세린-3, 피토스테롤, 소듐서팩틴, 카보머, 잔탄검, 트로메타민, 소듐아세테이트, 에틸헥실글리세린, 콥티스뿌리추출물, 말라카이트추출물",
+    "source_url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000228888",
+    "ingredient_source_url": "https://gloshell.com/products/p-torriden-50ml-6923d999ca",
+    "updated_at": "2026-12-23",
+    "note": "판테놀 1.1%·아시아티코사이드 0.00036% 표기 반영. #29 LHA는 1% 이하 구간 B(w=0)로 강제 격일 제외."
+  },
+  {
+    "product_id": "TRD-DIVE-MIST-120",
+    "formula_id": "FRM-TRD-DIVEIN-CMIST",
+    "brand": "토리든",
+    "name": "다이브인 저분자 히알루론산 크림 미스트 120ml",
+    "sub_type": "에센스형 미스트",
+    "volume_label": "120ml 단품",
+    "category": "essence",
+    "usage_type": "leave_on",
+    "price_krw": 18000,
+    "regular_price_krw": 20000,
+    "price_source": "토리든 공식몰 판매가 (2026-12-23 확인)",
+    "data_status": "full_verified",
+    "total_ingredients_note": "전성분 27개 전체 확보 (스킨/토너/에센스 분류 · 향료 없음)",
+    "has_fragrance_listed": false,
+    "disclosed_concentration": {
+      "판테놀": 0.5,
+      "소듐하이알루로네이트": 0.02
+    },
+    "claim_goals": [
+      "수분·보습"
+    ],
+    "ingredients_raw": "정제수, 트라이에틸헥사노인, 글리세린, 부틸렌글라이콜, 1,2-헥산다이올, 판테놀, 하이알루로닉애씨드, 소듐하이알루로네이트크로스폴리머, 하이드롤라이즈드글라이코사미노글리칸, 하이드롤라이즈드하이알루로닉애씨드, 소듐하이알루로네이트, 알란토인, 글루타티온, 하이드로제네이티드레시틴, C13-16아이소알케인, 베타인, 소듐파이테이트, 트라이라우레스-4포스페이트, 헵틸운데실레네이트, 폴리글리세릴-10라우레이트, 벤질글라이콜, 폴리글리세릴-10미리스테이트, 하이드록시아세토페논, 프로판다이올, 에틸헥실글리세린, 글루코노락톤, 토코페롤",
+    "source_url": "https://www.torriden.com/goods/goods_view.php?goodsNo=449",
+    "ingredient_source_url": "https://gloshell.com/products/p-abcdea3d77c0dfefe1672df4",
+    "updated_at": "2026-12-23",
+    "note": "판테놀 0.5%가 6번째로 6~27번은 모두 1% 이하 구간 B(w=0). #26 PHA는 참고 표시 전용."
+  },
+  {
+    "product_id": "TRD-DIVE-SERUM-50",
+    "formula_id": "FRM-TRD-DIVEIN-SERUM",
+    "brand": "토리든",
+    "name": "다이브인 저분자 히알루론산 세럼 50ml 어워즈 기획",
+    "sub_type": "세럼",
+    "volume_label": "50ml (+리필·증정)",
+    "category": "essence",
+    "usage_type": "leave_on",
+    "price_krw": 34500,
+    "regular_price_krw": 50000,
+    "price_source": "올리브영 온라인몰 어워즈 기획가 (2026-12-23 검색)",
+    "data_status": "front_only",
+    "total_ingredients_note": "앞단 8개 확인 (전체 전성분 원문 대조 필요)",
+    "has_fragrance_listed": false,
+    "disclosed_concentration": {},
+    "claim_goals": [
+      "수분·보습"
+    ],
+    "ingredients_raw": "정제수, 부틸렌글라이콜, 글리세린, 다이프로필렌글라이콜, 1,2-헥산다이올, 판테놀, 소듐하이알루로네이트크로스폴리머, 하이드롤라이즈드소듐하이알루로네이트",
+    "source_url": "https://www.torriden.com/goods/goods_view.php?goodsNo=229",
+    "ingredient_source_url": "https://www.torriden.com/goods/goods_view.php?goodsNo=229",
+    "updated_at": "2026-12-23",
+    "note": "대표 수분 세럼. 앞단 8개 확인분 기준이며 1% 경계 미확정 상태."
+  },
+  {
+    "product_id": "RLB-PINE-30",
+    "formula_id": "FRM-RLB-PINE-CICA",
+    "brand": "라운드랩",
+    "name": "소나무 진정 시카 앰플 30ml 기획",
+    "sub_type": "앰플",
+    "volume_label": "30ml (+토너 20ml)",
+    "category": "essence",
+    "usage_type": "leave_on",
+    "price_krw": 17900,
+    "regular_price_krw": 24000,
+    "price_source": "올리브영 온라인몰 최적가 (2026-12-23 검색, ~27.01.31)",
+    "data_status": "front_only",
+    "total_ingredients_note": "포장 총 29개 중 앞단 7개 확인",
+    "has_fragrance_listed": false,
+    "disclosed_concentration": {},
+    "claim_goals": [
+      "진정·장벽"
+    ],
+    "ingredients_raw": "소나무잎추출물, 부틸렌글라이콜, 다이프로필렌글라이콜, 글리세레스-26, 글리세린, 1,2-헥산다이올, 병풀추출물",
+    "source_url": "https://www.oliveyoung.co.kr/store/G.do?goodsNo=A000000219751",
+    "ingredient_source_url": "https://www.glowpick.com/products/157304/details?tab=ingredients",
+    "updated_at": "2026-12-23",
+    "note": "판매처별 소나무잎추출물 ppm 표기 편차가 있어 공식 용기 대조 권장."
+  },
+  {
+    "product_id": "RLB-PINE-30X2",
+    "formula_id": "FRM-RLB-PINE-CICA",
+    "brand": "라운드랩",
+    "name": "소나무 진정 시카 앰플 30ml+30ml 더블기획",
+    "sub_type": "앰플",
+    "volume_label": "30ml×2 더블",
+    "category": "essence",
+    "usage_type": "leave_on",
+    "price_krw": 28000,
+    "regular_price_krw": 43000,
+    "price_source": "올리브영 온라인몰 (2026-12-23 검색)",
+    "data_status": "front_only",
+    "total_ingredients_note": "30ml 기획과 동일 처방(formula_id 묶음) · 앞단 확인",
+    "has_fragrance_listed": false,
+    "disclosed_concentration": {},
+    "claim_goals": [
+      "진정·장벽"
+    ],
+    "ingredients_raw": "소나무잎추출물, 부틸렌글라이콜, 다이프로필렌글라이콜, 글리세레스-26, 글리세린, 1,2-헥산다이올, 병풀추출물",
+    "source_url": "https://m.oliveyoung.co.kr/m/G.do?goodsNo=A000000180476",
+    "ingredient_source_url": "https://www.glowpick.com/products/157304/details?tab=ingredients",
+    "updated_at": "2026-12-23",
+    "note": "30ml 기획과 동일 처방 더블기획으로 중복 구매 보류 데모 지원."
+  },
+  {
+    "product_id": "RLB-BIRCH-50",
+    "formula_id": "FRM-RLB-BIRCH-AMPOULE",
+    "brand": "라운드랩",
+    "name": "자작나무 수분 앰플 50ml",
+    "sub_type": "앰플",
+    "volume_label": "50ml 단품",
+    "category": "essence",
+    "usage_type": "leave_on",
+    "price_krw": 19600,
+    "regular_price_krw": 28000,
+    "price_source": "라운드랩 공식몰 판매가 (2026-12-23 검색)",
+    "data_status": "front_only",
+    "total_ingredients_note": "포장 총 39개 중 앞단 8개 확인",
+    "has_fragrance_listed": false,
+    "disclosed_concentration": {},
+    "claim_goals": [
+      "수분·보습"
+    ],
+    "ingredients_raw": "정제수, 부틸렌글라이콜, 글리세린, 펜틸렌글라이콜, 메틸프로판다이올, 1,2-헥산다이올, 자작나무수액, 자일리틸글루코사이드",
+    "source_url": "https://m.roundlab.co.kr/category/%EC%9E%90%EC%9E%91%EB%82%98%EB%AC%B4-%EC%88%98%EB%B6%84/93/",
+    "ingredient_source_url": "https://www.glowpick.com/products/172469/details?tab=ingredients",
+    "updated_at": "2026-12-23",
+    "note": "제3자 분석 페이지 기준 자작나무수액 1% 이상 표기 있으나 공식 확정 % 미확인으로 보수 처리."
+  },
+  {
+    "product_id": "DLB-FIRST-100",
+    "formula_id": "FRM-DLB-FIRST-PEPTIDE",
+    "brand": "달바",
+    "name": "[26년 신형] 화이트 트러플 퍼스트 스프레이 세럼 펩타이드 100ml",
+    "sub_type": "세럼",
+    "volume_label": "100ml 단품",
+    "category": "essence",
+    "usage_type": "leave_on",
+    "price_krw": 29900,
+    "regular_price_krw": 29900,
+    "price_source": "달바 공식몰 판매가 (2026-12-23 검색)",
+    "data_status": "front_only",
+    "total_ingredients_note": "총 50개 중 앞단 5개 확인 (26년 리뉴얼 신형)",
+    "has_fragrance_listed": false,
+    "disclosed_concentration": {},
+    "claim_goals": [
+      "수분·보습",
+      "흔적·미백"
+    ],
+    "ingredients_raw": "정제수, 부틸렌글라이콜, 글리세레스-26, 에톡시다이글라이콜, 나이아신아마이드",
+    "source_url": "https://dalba.co.kr/goods/goods_view.php?goodsNo=1000000043",
+    "ingredient_source_url": "https://www.glowpick.com/products/191801/details?tab=ingredients",
+    "updated_at": "2026-12-23",
+    "note": "26년 리뉴얼 신형 기준. 복합물 표기(펩타이드 엑소좀)는 단일 펩타이드 함량과 구분 필요."
+  },
+  {
+    "product_id": "DLB-FIRST-100X2",
+    "formula_id": "FRM-DLB-FIRST-PEPTIDE",
+    "brand": "달바",
+    "name": "퍼스트 스프레이 세럼 펩타이드 100ml 더블기획",
+    "sub_type": "세럼",
+    "volume_label": "100ml×2 더블",
+    "category": "essence",
+    "usage_type": "leave_on",
+    "price_krw": 33500,
+    "regular_price_krw": 59800,
+    "price_source": "올리브영 온라인몰 최적가 (2026-12-23 검색, ~26.12.24 쿠폰)",
+    "data_status": "front_only",
+    "total_ingredients_note": "단품과 동일 처방(formula_id 묶음) · 앞단 5개 확인",
+    "has_fragrance_listed": false,
+    "disclosed_concentration": {},
+    "claim_goals": [
+      "수분·보습",
+      "흔적·미백"
+    ],
+    "ingredients_raw": "정제수, 부틸렌글라이콜, 글리세레스-26, 에톡시다이글라이콜, 나이아신아마이드",
+    "source_url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000259555&tab=review",
+    "ingredient_source_url": "https://www.glowpick.com/products/191801/details?tab=ingredients",
+    "updated_at": "2026-12-23",
+    "note": "단품과 동일 처방 더블기획. 2026 어워즈 기획가 기준."
+  },
+  {
+    "product_id": "DRG-HYAL-50",
+    "formula_id": "FRM-DRG-HYAL-CICA",
+    "brand": "닥터지",
+    "name": "레드 블레미쉬 클리어 히알 시카 수딩 세럼 50ml",
+    "sub_type": "세럼",
+    "volume_label": "50ml 단품/기획",
+    "category": "essence",
+    "usage_type": "leave_on",
+    "price_krw": 19000,
+    "regular_price_krw": 33000,
+    "price_source": "올리브영 온라인몰 최적가 (2026-12-23 검색, ~26.12.30)",
+    "data_status": "front_only",
+    "total_ingredients_note": "앞단 7개 확인 (1% 경계 미확정)",
+    "has_fragrance_listed": false,
+    "disclosed_concentration": {},
+    "claim_goals": [
+      "수분·보습",
+      "진정·장벽",
+      "피지·모공"
+    ],
+    "ingredients_raw": "정제수, 부틸렌글라이콜, 다이프로필렌글라이콜, 나이아신아마이드, 1,2-헥산다이올, 글리세린, 판테놀",
+    "source_url": "https://m.oliveyoung.co.kr/m/G.do?goodsNo=A000000224329",
+    "ingredient_source_url": "https://www.glowpick.com/products/179054/details?tab=ingredients",
+    "updated_at": "2026-12-23",
+    "note": "앞단 7개에 나이아신아마이드·판테놀 포함(밸런스풀과 앞단 역할 중복 비교 시나리오 지원)."
+  },
+  {
+    "product_id": "DRG-ACTIVE-80",
+    "formula_id": "FRM-DRG-ACTIVE-ESSENCE",
+    "brand": "닥터지",
+    "name": "레드 블레미쉬 클리어 수딩 액티브 에센스 80ml",
+    "sub_type": "에센스",
+    "volume_label": "80ml 대용량",
+    "category": "essence",
+    "usage_type": "leave_on",
+    "price_krw": 40000,
+    "regular_price_krw": 40000,
+    "price_source": "올리브영 온라인몰 판매가 (2026-12-23 검색)",
+    "data_status": "front_only",
+    "total_ingredients_note": "앞단 5개 확인 (판매처별 순서 표기 차이 존재)",
+    "has_fragrance_listed": false,
+    "disclosed_concentration": {},
+    "claim_goals": [
+      "진정·장벽",
+      "수분·보습"
+    ],
+    "ingredients_raw": "약모밀추출물, 병풀추출물, 정제수, 프로판다이올, 다이프로필렌글라이콜",
+    "source_url": "https://m.oliveyoung.co.kr/m/G.do?goodsNo=A000000236552",
+    "ingredient_source_url": "https://www.29cm.co.kr/products/2992154",
+    "updated_at": "2026-12-23",
+    "note": "29CM 기준 추출물 선두이나 일부 판매처는 정제수 선두로 표기되어 용기 뒷면 확인 권장."
+  }
+];
+
+      /* =====================================================================
+       * 2. Ingredient Normalization & Role Dictionary
+       *    (Covers every ingredient across all 13 catalog SKUs + paste tests)
+       * ===================================================================== */
+      const ALIASES = {
+        '정제수(물)': '정제수', '물': '정제수',
+        '글리세롤': '글리세린',
+        '니코틴아마이드': '나이아신아마이드', '비타민B3': '나이아신아마이드',
+        '비타민B5': '판테놀', '디판테놀': '판테놀', 'D-판테놀': '판테놀',
+        '히알루론산': '하이알루로닉애씨드',
+        '살리실산': '살리실릭애씨드', 'BHA': '살리실릭애씨드',
+        'LHA': '카프릴로일살리실릭애씨드', 'PHA': '글루코노락톤',
+        '글리콜산': '글라이콜릭애씨드', 'AHA': '글라이콜릭애씨드',
+        '비타민C': '아스코빅애씨드', '비타민E': '토코페롤',
+        '병풀': '병풀추출물', '시카': '병풀추출물',
+        '착향제': '향료', '퍼퓸': '향료', '프래그런스': '향료',
+        '1,2-헥산디올': '1,2-헥산다이올', '프로판디올': '프로판다이올',
+        '부틸렌글리콜': '부틸렌글라이콜', '다이프로필렌글리콜': '다이프로필렌글라이콜',
+        '디프로필렌글라이콜': '다이프로필렌글라이콜', '디프로필렌글리콜': '다이프로필렌글라이콜',
+        '펜틸렌글리콜': '펜틸렌글라이콜', '아이소펜틸디올': '아이소펜틸다이올',
+        '메틸프로판디올': '메틸프로판다이올', '2,3-부탄디올': '2,3-부탄다이올',
+        '벤질글리콜': '벤질글라이콜'
+      };
+
+      const INGREDIENT_DICT = {
+        // 베이스 용매 · 기본 보습
+        '정제수': { role: 'solvent', label: '정제수(용매)', desc: '성분을 고르게 녹이는 기본 바탕 물' },
+        '글리세린': { role: 'humectant', label: '기본 보습', desc: '수분을 끌어당겨 촉촉함을 유지하는 대표 보습 성분' },
+        '부틸렌글라이콜': { role: 'humectant', label: '기본 보습/용매', desc: '발림성과 수분감을 돕는 보습·용매 성분' },
+        '프로판다이올': { role: 'humectant', label: '기본 보습/용매', desc: '가벼운 사용감을 주는 보습·용매 성분' },
+        '다이프로필렌글라이콜': { role: 'humectant', label: '기본 보습/용매', desc: '수분 유지와 성분 용해를 돕는 베이스 성분' },
+        '메틸프로판다이올': { role: 'humectant', label: '기본 보습/용매', desc: '산뜻한 흡수와 보습을 돕는 용매 성분' },
+        '글리세레스-26': { role: 'humectant', label: '보습/발림성', desc: '촉촉하고 매끄러운 발림성을 돕는 글리세린 유도체' },
+        '에톡시다이글라이콜': { role: 'solvent', label: '용매/흡수 보조', desc: '유효 성분 용해와 고른 흡수를 돕는 용매 성분' },
+        '1,2-헥산다이올': { role: 'humectant', label: '보습/보존 보조', desc: '보습과 보존 보조를 돕는 성분(법령 1% 한도 앵커 아님)' },
+        '펜틸렌글라이콜': { role: 'humectant', label: '보습/보존 보조', desc: '촉촉한 사용감과 보존 보조를 돕는 성분' },
+        '아이소펜틸다이올': { role: 'humectant', label: '기본 보습/용매', desc: '유효 성분 용해와 수분 유지를 돕는 성분' },
+        '2,3-부탄다이올': { role: 'humectant', label: '기본 보습/용매', desc: '피부 촉촉함을 돕는 보습·용매 성분' },
+        '벤질글라이콜': { role: 'humectant', label: '보습/용매', desc: '제형 안정과 보습을 보조하는 용매 성분' },
+        '베타인': { role: 'humectant', label: '보습', desc: '피부 수분 균형을 돕는 순한 보습 성분' },
+        '글리세릴글루코사이드': { role: 'humectant', label: '보습', desc: '수분 유지에 도움을 주는 보습 성분' },
+        '자일리틸글루코사이드': { role: 'humectant', label: '수분 보습', desc: '자일리톨 유래로 피부 수분 보유를 돕는 성분' },
+        '자작나무수액': { role: 'humectant', label: '수액 보습', desc: '수분감과 산뜻한 컨디셔닝을 돕는 식물 수액' },
+        '폴리글리세린-3': { role: 'humectant', label: '보습', desc: '촉촉한 마무리감을 돕는 보습 성분' },
+
+        // 주력 활성: 톤/결·피지
+        '나이아신아마이드': { role: 'brightening', label: '톤/결·피지 관리', desc: '피부 결·톤과 유수분 균형 관리에 쓰이는 비타민 B3 성분', isPrimaryActive: true },
+        '글루타티온': { role: 'brightening', label: '톤/항산화 보조', desc: '맑은 피부 톤과 항산화를 보조하는 성분', isPrimaryActive: true },
+        '아세틸글루코사민': { role: 'brightening', label: '결/톤 보조', desc: '나이아신아마이드와 함께 피부 결 관리를 돕는 성분', isPrimaryActive: true },
+
+        // 주력 활성: 판테놀/장벽
+        '판테놀': { role: 'barrier_panthenol', label: '장벽/보습 진정', desc: '수분을 머금어 피부 장벽과 진정을 돕는 비타민 B5 유도체', isPrimaryActive: true },
+        '칼슘판토테네이트': { role: 'barrier_panthenol', label: '장벽/보습 보조', desc: '판테놀 계열의 피부 컨디셔닝 보조 성분', isPrimaryActive: true },
+
+        // 주력 활성: 시카/식물 진정
+        '병풀추출물': { role: 'soothing_cica', label: '시카 진정', desc: '예민해진 피부 진정을 돕는 대표 식물 추출 성분', isPrimaryActive: true },
+        '마데카식애씨드': { role: 'soothing_cica', label: '시카 핵심 진정', desc: '병풀에서 유래한 진정 핵심 성분 중 하나', isPrimaryActive: true },
+        '아시아티코사이드': { role: 'soothing_cica', label: '시카 핵심 진정', desc: '병풀에서 유래한 진정·컨디셔닝 성분', isPrimaryActive: true },
+        '아시아틱애씨드': { role: 'soothing_cica', label: '시카 핵심 진정', desc: '병풀 유래 진정 보조 성분', isPrimaryActive: true },
+        '마데카소사이드': { role: 'soothing_cica', label: '시카 핵심 진정', desc: '피부 진정과 장벽 보조에 쓰이는 병풀 유래 성분', isPrimaryActive: true },
+        '소나무잎추출물': { role: 'soothing_cica', label: '식물 진정 베이스', desc: '피부 진정 컨디셔닝에 쓰이는 식물 추출물', isPrimaryActive: true },
+        '약모밀추출물': { role: 'soothing_cica', label: '어성초 진정', desc: '민감·유분 피부를 다독이는 어성초 추출 성분', isPrimaryActive: true },
+
+        // 주력 활성: 히알루론산 보습
+        '소듐하이알루로네이트': { role: 'hyaluronic', label: '히알루론산 보습', desc: '피부 겉 수분을 끌어당겨 촉촉하게 유지하는 보습 성분', isPrimaryActive: true },
+        '하이드롤라이즈드소듐하이알루로네이트': { role: 'hyaluronic', label: '저분자 히알루론산', desc: '분자를 잘게 쪼개 수분 보충을 돕는 히알루론산 염', isPrimaryActive: true },
+        '하이드롤라이즈드하이알루로닉애씨드': { role: 'hyaluronic', label: '저분자 히알루론산', desc: '가벼운 수분 보충을 돕는 저분자 히알루론산', isPrimaryActive: true },
+        '하이알루로닉애씨드': { role: 'hyaluronic', label: '히알루론산 보습', desc: '수분 유지에 도움을 주는 대표 보습 성분', isPrimaryActive: true },
+        '하이드록시프로필트라이모늄하이알루로네이트': { role: 'hyaluronic', label: '히알루론산 보습', desc: '피부에 밀착해 수분감을 유지하는 유도체', isPrimaryActive: true },
+        '포타슘하이알루로네이트': { role: 'hyaluronic', label: '히알루론산 보습', desc: '수분 유지를 돕는 히알루론산 염 성분', isPrimaryActive: true },
+        '소듐하이알루로네이트크로스폴리머': { role: 'hyaluronic', label: '히알루론산 보습', desc: '그물망 구조로 수분막 유지를 돕는 히알루론산 성분', isPrimaryActive: true },
+        '소듐아세틸레이티드하이알루로네이트': { role: 'hyaluronic', label: '히알루론산 보습', desc: '보습 지속력을 높인 히알루론산 유도체', isPrimaryActive: true },
+        '징크하이드롤라이즈드하이알루로네이트': { role: 'hyaluronic', label: '히알루론산 보습', desc: '아연을 결합한 히알루론산 보습 성분', isPrimaryActive: true },
+        '하이드롤라이즈드글라이코사미노글리칸': { role: 'hyaluronic', label: '다당류 수분 보습', desc: '피부 수분 보유를 돕는 히알루론산 계열 보조 성분', isPrimaryActive: true },
+
+        // 주력 활성: 각질/레티노이드/비타민C (자극 주의 가능)
+        '카프릴로일살리실릭애씨드': { role: 'exfoliation', label: '각질 관리(LHA)', desc: '비교적 순한 편으로 알려진 지용성 각질 정리 성분', isPrimaryActive: true, isIrritationRisk: true },
+        '글루코노락톤': { role: 'exfoliation', label: '각질/보습 관리(PHA)', desc: '수분을 머금은 편으로 알려진 순한 각질 정리 성분', isPrimaryActive: true, isIrritationRisk: true },
+        '살리실릭애씨드': { role: 'exfoliation', label: '각질/피지(BHA)', desc: '모공·피지 각질 관리 성분 (고함량 중복 시 자극 주의)', isPrimaryActive: true, isIrritationRisk: true },
+        '글라이콜릭애씨드': { role: 'exfoliation', label: '각질 관리(AHA)', desc: '피부 겉 각질 관리 성분 (고함량 중복 시 자극 주의)', isPrimaryActive: true, isIrritationRisk: true },
+        '레티놀': { role: 'retinoid', label: '탄력/결(레티놀)', desc: '자극이 있을 수 있어 격일 적응이 권장되는 비타민 A 성분', isPrimaryActive: true, isIrritationRisk: true },
+        '레티날': { role: 'retinoid', label: '탄력/결(레티날)', desc: '레티놀 계열 활성 성분 (고함량 중복 시 주의)', isPrimaryActive: true, isIrritationRisk: true },
+        '아스코빅애씨드': { role: 'vitamin_c', label: '비타민C(순수형)', desc: '항산화·톤 관리 성분 (고함량 중복 시 자극 주의)', isPrimaryActive: true, isIrritationRisk: true },
+
+        // 펩타이드 / 피지 관리
+        '팔미토일다이펩타이드-7': { role: 'peptide', label: '펩타이드(탄력 보조)', desc: '피부 탄력과 컨디셔닝을 보조하는 펩타이드 성분', isPrimaryActive: true },
+        '다이펩타이드-2': { role: 'peptide', label: '펩타이드(컨디셔닝)', desc: '피부 활력·컨디셔닝을 돕는 펩타이드 성분', isPrimaryActive: true },
+        '징크피씨에이': { role: 'sebum_control', label: '피지/유분 케어', desc: '번들거리는 피지 균형 관리에 쓰이는 아연 유래 성분', isPrimaryActive: true },
+        '석시닉애씨드': { role: 'sebum_control', label: '피지/pH 조절 보조', desc: '피부 컨디셔닝과 pH 조절에 쓰이는 산 성분', isPrimaryActive: true },
+
+        // 진정 보조 · 컨디셔닝
+        '알란토인': { role: 'soothing_misc', label: '진정/보호 보조', desc: '자극받은 피부 결을 다독이는 순한 진정 보조 성분' },
+        '다이포타슘글리시리제이트': { role: 'soothing_misc', label: '감초 진정 보조', desc: '피부 진정에 도움을 주는 감초 뿌리 유래 성분' },
+        '쓴풀추출물': { role: 'conditioning_misc', label: '식물 컨디셔닝', desc: '피부 컨디셔닝을 돕는 식물 추출물' },
+        '푸른연꽃추출물': { role: 'conditioning_misc', label: '식물 컨디셔닝', desc: '보습·컨디셔닝을 돕는 식물 추출물' },
+        '락토바실러스발효물': { role: 'conditioning_misc', label: '발효 컨디셔닝', desc: '장벽·결 컨디셔닝을 보조하는 발효 성분' },
+        '접시꽃추출물': { role: 'conditioning_misc', label: '식물 컨디셔닝', desc: '피부 컨디셔닝을 돕는 꽃 추출물' },
+        '콥티스뿌리추출물': { role: 'conditioning_misc', label: '황련 컨디셔닝', desc: '제형 색상 및 진정 컨디셔닝 보조 성분' },
+        '말라카이트추출물': { role: 'conditioning_misc', label: '미네랄 추출물', desc: '청록빛 색감과 항산화 컨디셔닝을 돕는 성분' },
+        '피토스테롤': { role: 'conditioning_misc', label: '장벽 보조 지질', desc: '피부 장벽 지질을 모방해 보습감을 돕는 성분' },
+
+        // 오일 · 유연제 · 제형 · 유화 · pH
+        '트라이에틸헥사노인': { role: 'emollient_oil', label: '부드러운 오일감', desc: '수분 증발을 막고 부드러운 막을 형성하는 오일 성분' },
+        '옥틸도데칸올': { role: 'emollient_oil', label: '유연제', desc: '피부 결을 부드럽게 만드는 지방알코올 성분' },
+        'C13-16아이소알케인': { role: 'emollient_oil', label: '가벼운 유연제', desc: '산뜻한 사용감을 주는 오일감 성분' },
+        '헵틸운데실레네이트': { role: 'emollient_oil', label: '가벼운 유연제', desc: '매끄러운 발림성을 돕는 식물 유래 유연제' },
+        '글루코닉애씨드': { role: 'texture_emulsifier', label: '킬레이트/pH 보조', desc: '제형 안정과 금속 이온 제거를 돕는 성분' },
+        '소듐스테아로일글루타메이트': { role: 'texture_emulsifier', label: '유화제', desc: '물과 오일이 잘 섞이도록 돕는 유화 성분' },
+        '글리세릴아크릴레이트/아크릴릭애씨드코폴리머': { role: 'texture_emulsifier', label: '보습 점증제', desc: '촉촉한 제형과 발림성을 만드는 고분자 성분' },
+        '피브이엠/엠에이코폴리머': { role: 'texture_emulsifier', label: '점증/피막 형성', desc: '제형의 점도와 사용감을 조절하는 성분' },
+        '카프로익애씨드': { role: 'texture_emulsifier', label: '유화/컨디셔닝', desc: '제형 안정을 보조하는 지방산 성분' },
+        '폴리글리세릴-4올리에이트': { role: 'texture_emulsifier', label: '유화제', desc: '물과 오일을 고르게 섞는 유화 성분' },
+        '솔비탄스테아레이트': { role: 'texture_emulsifier', label: '유화제', desc: '제형을 안정화하는 유화 성분' },
+        '소듐서팩틴': { role: 'texture_emulsifier', label: '유화 보조', desc: '발효 유래 유화 보조 성분' },
+        '카보머': { role: 'texture_emulsifier', label: '점증제', desc: '세럼의 젤 제형·점도를 만드는 성분' },
+        '잔탄검': { role: 'texture_emulsifier', label: '점증제', desc: '제형이 묽어지지 않게 잡아 주는 성분' },
+        '트로메타민': { role: 'texture_emulsifier', label: 'pH 조절제', desc: '제품의 산도(pH)를 조절해 주는 성분' },
+        '소듐아세테이트': { role: 'texture_emulsifier', label: 'pH 완충제', desc: '제형 pH 변화를 줄여 주는 성분' },
+        '하이드로제네이티드레시틴': { role: 'texture_emulsifier', label: '유화/장벽 보조', desc: '인지질 계열 유화·안정화 성분' },
+        '트라이라우레스-4포스페이트': { role: 'texture_emulsifier', label: '유화/분산제', desc: '미스트의 크림·오일층을 미세하게 섞는 성분' },
+        '폴리글리세릴-10라우레이트': { role: 'texture_emulsifier', label: '가용화/유화제', desc: '물과 오일을 부드럽게 섞어 주는 성분' },
+        '폴리글리세릴-10미리스테이트': { role: 'texture_emulsifier', label: '가용화/유화제', desc: '제형 분산을 돕는 성분' },
+
+        // 항산화 · 보존 보조
+        '토코페롤': { role: 'antioxidant', label: '항산화(비타민 E)', desc: '제품 산화를 막고 피부 컨디셔닝을 돕는 성분' },
+        '하이드록시아세토페논': { role: 'preservative_misc', label: '보존 보조/항산화', desc: '제형 변질을 늦추는 보존 보조 성분' },
+        '에틸헥실글리세린': { role: 'preservative_misc', label: '보존 보조', desc: '보존력을 보조하고 사용감을 돕는 성분' },
+        '소듐파이테이트': { role: 'preservative_misc', label: '안정화제', desc: '제품 변색·변질을 줄여 주는 성분' },
+
+        // 법령 한도 보존제 앵커 (식약처 고시: 페녹시에탄올 1.0%)
+        '페녹시에탄올': { role: 'preservative_anchor', label: '보존제(한도 1.0%)', desc: '식약처 고시 사용 한도 1.0% 보존제 (이후 구간 w=0)', legalCapPct: 1.0 },
+        '메틸파라벤': { role: 'preservative_anchor', label: '보존제(파라벤류)', desc: '식약처 한도 적용 보존제 (이후 구간 w=0)', legalCapPct: 0.4 },
+        '에틸파라벤': { role: 'preservative_anchor', label: '보존제(파라벤류)', desc: '식약처 한도 적용 보존제 (이후 구간 w=0)', legalCapPct: 0.4 },
+        '프로필파라벤': { role: 'preservative_anchor', label: '보존제(파라벤류)', desc: '식약처 한도 적용 보존제 (이후 구간 w=0)', legalCapPct: 0.8 },
+        '부틸파라벤': { role: 'preservative_anchor', label: '보존제(파라벤류)', desc: '식약처 한도 적용 보존제 (이후 구간 w=0)', legalCapPct: 0.8 },
+
+        // 착향제 · 착색제 (별표 4 순서 무관 · w=0 고정)
+        '향료': { role: 'fragrance_colorant', label: '향료(착향제)', desc: '순서 무관 기재 가능(별표 4) · w=0 주의 배지 전용' },
+        '리모넨': { role: 'fragrance_colorant', label: '향료 알레르기 주의', desc: '민감 피부가 유의할 수 있는 착향 성분 · w=0 주의 배지' },
+        '리날룰': { role: 'fragrance_colorant', label: '향료 알레르기 주의', desc: '민감 피부가 유의할 수 있는 착향 성분 · w=0 주의 배지' }
+      };
+
+      const ROLE_LABELS = {
+        solvent: '용매(물)', humectant: '기본 보습', brightening: '톤/결·피지',
+        barrier_panthenol: '장벽/판테놀', soothing_cica: '시카 진정', soothing_misc: '진정 보조',
+        hyaluronic: '히알루론산', exfoliation: '각질 관리', retinoid: '레티노이드',
+        vitamin_c: '비타민C', peptide: '펩타이드', sebum_control: '피지/유분',
+        emollient_oil: '오일/유연', texture_emulsifier: '제형/유화/pH',
+        antioxidant: '항산화', preservative_anchor: '한도 보존제', preservative_misc: '보존 보조',
+        fragrance_colorant: '착향/착색제', conditioning_misc: '컨디셔닝', unknown: '미등록'
+      };
+
+      const GOAL_LIST = ['수분·보습', '진정·장벽', '피지·모공', '흔적·미백'];
+      const GOAL_ROLE_MAP = {
+        '수분·보습': ['hyaluronic', 'barrier_panthenol'],
+        '진정·장벽': ['soothing_cica', 'barrier_panthenol'],
+        '피지·모공': ['sebum_control', 'brightening', 'exfoliation'],
+        '흔적·미백': ['brightening', 'vitamin_c']
+      };
+
+      const BUDGET_OPTIONS = [
+        { label: '2만 원 이하', value: 20000 },
+        { label: '3만 원 이하', value: 30000 },
+        { label: '5만 원 이하', value: 50000 },
+        { label: '제한 없음', value: null }
+      ];
+
+      /* =====================================================================
+       * 3. Parser (Korean tokenization, alias map, noise quarantine, w=0 split)
+       * ===================================================================== */
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function tokenizeIngredients(rawText) {
+        // 숫자 사이 쉼표(1,2-헥산다이올) 및 성분명 내 슬래시 보호
+        const protectedText = String(rawText || '').replace(/(\d),(?=\d)/g, '$1\u0000');
+        return protectedText
+          .split(/[,，\n\r;]+/)
+          .map(function (t) { return t.replace(/\u0000/g, ',').trim(); })
+          .filter(Boolean);
+      }
+
+      function normalizeName(rawToken) {
+        const cleaned = String(rawToken || '')
+          .replace(/\s*\(\s*[\d.,]+\s*(%|ppm|ppb)\s*\)\s*/gi, '')
+          .replace(/^[•·\-\d.]+\s*/, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const compact = cleaned.replace(/\s+/g, '');
+        if (ALIASES[cleaned]) return { name: ALIASES[cleaned], aliased: true };
+        if (ALIASES[compact]) return { name: ALIASES[compact], aliased: true };
+        return { name: cleaned, aliased: false };
+      }
+
+      function isNoiseToken(token) {
+        if (!token) return true;
+        if (/https?:\/\/|www\./i.test(token)) return true;
+        if (/^\d+([.,]\d+)?\s*(ml|g|mg|%|ppm|ppb)?$/i.test(token)) return true;
+        const words = token.trim().split(/\s+/).filter(Boolean);
+        if (words.length >= 3) return true;
+        if (/(보내기|클릭|문의|안내|합니다|하세요|있어요|없어요|배송|환불|교환|구매|상세페이지|참조)/.test(token)) {
+          return true;
+        }
+        return false;
+      }
+
+      function isColorantCI(name) {
+        return /^(CI\s?\d{5}|적색|황색|청색|녹색|흑색|자색)/i.test(name);
+      }
+
+      function analyzeProduct(product) {
+        const rawTokens = tokenizeIngredients(product.ingredients_raw || '');
+        const disclosed = product.disclosed_concentration || {};
+        const parsed = [];
+        const unknownTokens = [];
+        const noiseTokens = [];
+        let aliasCount = 0;
+
+        rawTokens.forEach(function (orig, idx) {
+          if (isNoiseToken(orig)) {
+            noiseTokens.push({ position: idx + 1, raw: orig, reason: '비성분 문구·오기재 의심' });
+            return;
+          }
+          const inlinePct = orig.match(/([\d.]+)\s*%/);
+          const inlinePpm = orig.match(/([\d.,]+)\s*ppm/i);
+          const norm = normalizeName(orig);
+          if (norm.aliased) aliasCount += 1;
+          const canonical = norm.name;
+
+          let meta = INGREDIENT_DICT[canonical];
+          if (!meta && isColorantCI(canonical)) {
+            meta = { role: 'fragrance_colorant', label: '착색제', desc: '순서 무관 기재 가능(별표 4) · w=0 주의 배지' };
+          }
+          if (!meta) {
+            unknownTokens.push({ position: idx + 1, raw: orig, name: canonical });
+            meta = { role: 'unknown', label: '사전 미등록', desc: '용기 뒷면 전성분 직접 대조 권장' };
+          }
+
+          let disclosedPct = null;
+          if (Object.prototype.hasOwnProperty.call(disclosed, canonical) && typeof disclosed[canonical] === 'number') {
+            disclosedPct = disclosed[canonical];
+          } else if (inlinePct) {
+            disclosedPct = parseFloat(inlinePct[1]);
+          } else if (inlinePpm) {
+            disclosedPct = parseFloat(inlinePpm[1].replace(/,/g, '')) / 10000;
+          }
+
+          parsed.push({
+            position: parsed.length + 1,
+            raw: orig,
+            name: canonical,
+            role: meta.role,
+            roleLabel: meta.label || ROLE_LABELS[meta.role] || '기타',
+            desc: meta.desc || '',
+            isPrimaryActive: Boolean(meta.isPrimaryActive),
+            isIrritationRisk: Boolean(meta.isIrritationRisk),
+            legalCapPct: typeof meta.legalCapPct === 'number' ? meta.legalCapPct : null,
+            disclosedPct: disclosedPct
+          });
+        });
+
+        // 1% 이하·착향제·착색제 보수적 구간 분리
+        let lastOver1Idx = -1;
+        let firstAtOrBelow1Idx = -1;
+        let over1AnchorName = null;
+        let le1AnchorName = null;
+        let anchorType = '경계 미확정';
+
+        parsed.forEach(function (item, idx) {
+          if (item.role === 'fragrance_colorant') return;
+          if (typeof item.disclosedPct === 'number') {
+            if (item.disclosedPct > 1.0) {
+              lastOver1Idx = idx;
+              over1AnchorName = item.name + ' ' + item.disclosedPct + '%';
+            } else if (firstAtOrBelow1Idx === -1) {
+              firstAtOrBelow1Idx = idx;
+              le1AnchorName = item.name + ' ' + item.disclosedPct + '%';
+              anchorType = '공식 % 앵커';
+            }
+          }
+          if (typeof item.legalCapPct === 'number' && item.legalCapPct <= 1.0) {
+            if (firstAtOrBelow1Idx === -1 || idx < firstAtOrBelow1Idx) {
+              firstAtOrBelow1Idx = idx;
+              le1AnchorName = item.name + ' (한도 ' + item.legalCapPct + '%)';
+              anchorType = '법령 한도 앵커';
+            }
+          }
+        });
+        if (firstAtOrBelow1Idx === -1 && lastOver1Idx !== -1) {
+          anchorType = '공식 >1% 표기';
+        }
+
+        const zoned = parsed.map(function (item, idx) {
+          let zone = 'UNKNOWN_BOUNDARY';
+          let weight = 0;
+          let conf = 'C';
+          if (item.role === 'fragrance_colorant') {
+            zone = 'B'; weight = 0; conf = 'C';
+          } else if (lastOver1Idx !== -1 && idx <= lastOver1Idx) {
+            zone = 'A'; weight = 1; conf = typeof item.disclosedPct === 'number' ? 'A' : 'B';
+          } else if (firstAtOrBelow1Idx !== -1 && idx >= firstAtOrBelow1Idx) {
+            zone = 'B'; weight = 0; conf = typeof item.disclosedPct === 'number' ? 'A' : 'C';
+          } else if (lastOver1Idx !== -1 && firstAtOrBelow1Idx !== -1 && idx > lastOver1Idx && idx < firstAtOrBelow1Idx) {
+            zone = 'UNCERTAIN'; weight = 0; conf = 'C';
+          } else if (firstAtOrBelow1Idx !== -1 && idx < firstAtOrBelow1Idx) {
+            zone = 'UNVERIFIED_FRONT'; weight = 0; conf = 'B';
+          }
+          return Object.assign({}, item, { zone: zone, weight: weight, confidence: conf });
+        });
+
+        const counts = {
+          zoneA: zoned.filter(function (i) { return i.zone === 'A'; }).length,
+          front: zoned.filter(function (i) { return i.zone === 'UNVERIFIED_FRONT' || i.zone === 'UNKNOWN_BOUNDARY'; }).length,
+          uncertain: zoned.filter(function (i) { return i.zone === 'UNCERTAIN'; }).length,
+          zoneB: zoned.filter(function (i) { return i.zone === 'B'; }).length
+        };
+
+        const activeRolesA = [];
+        const activeRolesFrontRef = [];
+        const activeRolesTrace = [];
+        const irritA = [];
+        const irritTrace = [];
+        const fragrances = [];
+
+        zoned.forEach(function (ing) {
+          if (ing.role === 'fragrance_colorant' && fragrances.indexOf(ing.name) === -1) {
+            fragrances.push(ing.name);
+          }
+          if (ing.isPrimaryActive) {
+            if (ing.zone === 'A') {
+              if (activeRolesA.indexOf(ing.role) === -1) activeRolesA.push(ing.role);
+            } else if (ing.zone === 'UNKNOWN_BOUNDARY' || ing.zone === 'UNVERIFIED_FRONT') {
+              if (activeRolesFrontRef.indexOf(ing.role) === -1) activeRolesFrontRef.push(ing.role);
+            } else {
+              if (activeRolesTrace.indexOf(ing.role) === -1) activeRolesTrace.push(ing.role);
+            }
+          }
+          if (ing.isIrritationRisk) {
+            if (ing.zone === 'A') {
+              if (irritA.indexOf(ing.name) === -1) irritA.push(ing.name);
+            } else {
+              if (irritTrace.indexOf(ing.name) === -1) irritTrace.push(ing.name);
+            }
+          }
+        });
+
+        const grade = counts.zoneA > 0
+          ? (zoned.some(function (i) { return i.zone === 'A' && typeof i.disclosedPct === 'number'; }) ? 'A' : 'B')
+          : (counts.front > 0 ? 'B' : 'C');
+
+        return {
+          product: product,
+          productId: product.product_id,
+          formulaId: product.formula_id,
+          brand: product.brand,
+          name: product.name,
+          priceKrw: typeof product.price_krw === 'number' ? product.price_krw : null,
+          regularPriceKrw: typeof product.regular_price_krw === 'number' ? product.regular_price_krw : null,
+          dataStatus: product.data_status || 'custom',
+          ingredients: zoned,
+          rawTokenCount: rawTokens.length,
+          aliasCount: aliasCount,
+          noiseTokens: noiseTokens,
+          unknownTokens: unknownTokens,
+          needsBackLabelCheck: noiseTokens.length > 0 || unknownTokens.length > 0,
+          anchorType: anchorType,
+          over1Anchor: over1AnchorName,
+          le1Anchor: le1AnchorName,
+          counts: counts,
+          activeRolesA: activeRolesA,
+          activeRolesFrontRef: activeRolesFrontRef,
+          activeRolesTrace: activeRolesTrace,
+          irritA: irritA,
+          irritTrace: irritTrace,
+          fragrances: fragrances,
+          hasFragranceBadge: fragrances.length > 0,
+          grade: grade
+        };
+      }
+
+      /* =====================================================================
+       * 4. Rule Engine (Recommend / Hold / Overlap Notice / Enough / Alt Day)
+       * ===================================================================== */
+      function intersect(a, b) {
+        return a.filter(function (x) { return b.indexOf(x) !== -1; });
+      }
+      function unique(arr) {
+        return arr.filter(function (x, i) { return arr.indexOf(x) === i; });
+      }
+      function formatWon(n) {
+        if (typeof n !== 'number' || !isFinite(n)) return '가격 미입력';
+        return n.toLocaleString('ko-KR') + '원';
+      }
+      function roleNames(roles) {
+        return roles.map(function (r) { return ROLE_LABELS[r] || r; }).join(', ');
+      }
+
+      function evaluateRoutine(state) {
+        const catalogAnalyzed = CATALOG.map(analyzeProduct);
+        const byId = {};
+        catalogAnalyzed.forEach(function (a) { byId[a.productId] = a; });
+
+        const customOwnedAnalyzed = state.customOwned.map(analyzeProduct);
+        const customCandAnalyzed = state.customCandidates.map(analyzeProduct);
+
+        const owned = state.ownedIds
+          .filter(function (id) { return Boolean(byId[id]); })
+          .map(function (id) { return byId[id]; })
+          .concat(customOwnedAnalyzed);
+
+        const candidates = state.candidateIds
+          .filter(function (id) { return Boolean(byId[id]); })
+          .map(function (id) { return byId[id]; })
+          .concat(customCandAnalyzed);
+
+        const goalRoles = GOAL_ROLE_MAP[state.goal] || [];
+        const ownedFormulaMap = {};
+        const ownedRolesA = [];
+        const ownedRolesFront = [];
+
+        owned.forEach(function (o) {
+          ownedFormulaMap[o.formulaId] = o.name;
+          o.activeRolesA.forEach(function (r) { if (ownedRolesA.indexOf(r) === -1) ownedRolesA.push(r); });
+          o.activeRolesFrontRef.forEach(function (r) { if (ownedRolesFront.indexOf(r) === -1) ownedRolesFront.push(r); });
+        });
+
+        const holdItems = [];
+        const approvedCandidates = [];
+        const seenCandFormula = {};
+        const rulesTriggered = [];
+
+        candidates.forEach(function (cand) {
+          if (state.avoidFragrance && cand.hasFragranceBadge) {
+            holdItems.push({
+              item: cand,
+              holdType: 'fragrance',
+              tag: '결제 보류',
+              reason: '향료 회피 조건에 따라 착향제(' + cand.fragrances.join(', ') + ')가 포함된 제품은 구매 보류로 분류했어요.'
+            });
+            rulesTriggered.push('향료 회피 필터 → ' + cand.name);
+            return;
+          }
+          if (ownedFormulaMap[cand.formulaId]) {
+            holdItems.push({
+              item: cand,
+              holdType: 'same_formula_owned',
+              tag: '결제 보류',
+              reason: '쓰던 제품(‘' + ownedFormulaMap[cand.formulaId] + '’)과 동일 처방(formula_id 일치·기획/용량 변형)이라 중복 구매 보류를 권장해요.'
+            });
+            rulesTriggered.push('formula_id 동일 처방 중복 → ' + cand.name);
+            return;
+          }
+          if (seenCandFormula[cand.formulaId]) {
+            holdItems.push({
+              item: cand,
+              holdType: 'same_formula_cart',
+              tag: '결제 보류',
+              reason: '후보에 이미 담긴 ‘' + seenCandFormula[cand.formulaId] + '’과 동일 처방이므로 1개만 남기면 돼요.'
+            });
+            rulesTriggered.push('후보 간 formula_id 중복 → ' + cand.name);
+            return;
+          }
+
+          const overlapA = intersect(cand.activeRolesA, ownedRolesA);
+          if (overlapA.length >= 2) {
+            holdItems.push({
+              item: cand,
+              holdType: 'role_overlap_a',
+              tag: '결제 보류',
+              reason: '앞단(>1% 근거) 주력 역할 ' + overlapA.length + '개(' + roleNames(overlapA) + ')가 쓰던 제품과 겹쳐 보류를 권장해요.'
+            });
+            rulesTriggered.push('구간 A 주력 역할 2개↑ 중복 → ' + cand.name);
+            return;
+          }
+
+          // 앞단 미확정 구간(B등급) 역할 2개 이상 중복 시: 확정 보류가 아닌 '중복 의심 보류 권고'로 투명 구분
+          const candAllFront = unique(cand.activeRolesA.concat(cand.activeRolesFrontRef));
+          const ownedAllFront = unique(ownedRolesA.concat(ownedRolesFront));
+          const overlapFront = intersect(candAllFront, ownedAllFront);
+          if (overlapFront.length >= 2) {
+            holdItems.push({
+              item: cand,
+              holdType: 'role_overlap_front_ref',
+              tag: '중복 주의 · 보류 권고',
+              reason: '앞단 주요 역할(' + roleNames(overlapFront) + ')이 쓰던 제품과 겹쳐요. 다만 1% 경계 미확정 상태라 용기 뒷면 대조 후 결정하세요.'
+            });
+            rulesTriggered.push('앞단 미확정 역할 중복 주의 → ' + cand.name);
+            return;
+          }
+
+          seenCandFormula[cand.formulaId] = cand.name;
+          approvedCandidates.push(cand);
+        });
+
+        // 격일 분리 판정: leave_on + 구간 A(>1% 근거) 자극 주의 활성 2개 이상일 때만 강제 발동
+        const allActive = owned.concat(approvedCandidates);
+        const highRiskItems = allActive.filter(function (x) {
+          return x.product.usage_type === 'leave_on' && x.irritA.length > 0;
+        });
+        let altSchedule = null;
+        if (highRiskItems.length >= 2) {
+          altSchedule = {
+            pattern: '월·수·금 / 화·목·토 격일 분리 권장',
+            groupA: highRiskItems.filter(function (_, i) { return i % 2 === 0; }).map(function (x) { return x.name; }),
+            groupB: highRiskItems.filter(function (_, i) { return i % 2 === 1; }).map(function (x) { return x.name; }),
+            reason: '바르는 제형(leave_on)에서 앞단(>1% 근거) 자극 주의 활성이 2종 이상 조합돼 같은 날 동시 사용 대신 격일 분리를 권장해요.'
+          };
+          rulesTriggered.push('leave_on 구간 A 자극 활성 2개↑ → 격일 분리');
+        }
+
+        // 미량(w=0) 자극 주의 성분 안내 (강제 격일 발동 X)
+        const traceIrritItems = allActive
+          .filter(function (x) { return x.irritTrace.length > 0; })
+          .map(function (x) { return x.name + ' (' + x.irritTrace.join(', ') + ')'; });
+        if (traceIrritItems.length > 0) {
+          rulesTriggered.push('구간 B(w=0) 자극 주의 성분 → 강제 격일 제외(참고 표시)');
+        }
+
+        // 오기재 / 미등록 경고
+        const noisyItems = allActive.filter(function (x) { return x.needsBackLabelCheck; });
+        if (noisyItems.length > 0) {
+          rulesTriggered.push('오기재·미등록 토큰 격리 → ' + noisyItems.length + '개 제품');
+        }
+
+        // 추천 생성
+        const recs = [];
+        const ownedCoveredGoalA = intersect(ownedRolesA, goalRoles);
+        const isGoalCoveredConfirmed = goalRoles.length > 0 && ownedCoveredGoalA.length >= goalRoles.length;
+
+        if (candidates.length > 0) {
+          approvedCandidates.forEach(function (cand) {
+            const hitsA = intersect(cand.activeRolesA, goalRoles);
+            const hitsFront = intersect(cand.activeRolesFrontRef, goalRoles);
+            const hitsTrace = intersect(cand.activeRolesTrace, goalRoles);
+            let reason;
+            if (hitsA.length > 0) {
+              reason = '앞단(>1% 근거)에서 ‘' + state.goal + '’ 역할(' + roleNames(hitsA) + ')이 확인되며 쓰던 제품과 처방이 겹치지 않아요.';
+            } else if (hitsFront.length > 0) {
+              reason = '쓰던 제품과 중복은 없고, 앞단(경계 미확정)에서 ‘' + state.goal + '’ 관련 역할(' + roleNames(hitsFront) + ')이 확인돼요.';
+            } else if (hitsTrace.length > 0) {
+              reason = '중복은 없으나 ‘' + state.goal + '’ 관련 성분(' + roleNames(hitsTrace) + ')이 1% 이하(w=0) 구간에 있어 참고용으로 보세요.';
+            } else {
+              reason = '쓰던 제품과 동일 처방·주력 역할 중복은 없어요. (현재 목표와의 직접 연결 근거는 제한적)';
+            }
+            recs.push({ item: cand, kind: 'keep', tag: '유지 후보', reason: reason });
+          });
+        } else if (!isGoalCoveredConfirmed) {
+          // 제품 없이 고민 추천 or 보유 제품 기준 보완 추천
+          const scored = [];
+          const seenFormulaRec = {};
+          catalogAnalyzed.forEach(function (item) {
+            if (ownedFormulaMap[item.formulaId]) return;
+            if (state.avoidFragrance && item.hasFragranceBadge) return;
+            if (state.budgetKrw !== null && item.priceKrw !== null && item.priceKrw > state.budgetKrw) return;
+
+            const hitsGoalA = intersect(item.activeRolesA, goalRoles);
+            const hitsGoalFront = intersect(item.activeRolesFrontRef, goalRoles);
+            const claimMatch = (item.product.claim_goals || []).indexOf(state.goal) !== -1;
+
+            // 중복 보유 체크 (동일 주력 역할 2개 이상 이미 보유 시 보완 후보에서 제외)
+            const overlapOwnedA = intersect(item.activeRolesA, ownedRolesA);
+            if (overlapOwnedA.length >= 2) return;
+
+            let matchStrength = 0;
+            if (hitsGoalA.length > 0) matchStrength = 3;
+            else if (hitsGoalFront.length > 0) matchStrength = 2;
+            else if (claimMatch) matchStrength = 1;
+
+            if (matchStrength > 0) {
+              // 동일 formula_id 기획 중 최저가 우선 노출
+              if (!seenFormulaRec[item.formulaId] || item.priceKrw < seenFormulaRec[item.formulaId].item.priceKrw) {
+                seenFormulaRec[item.formulaId] = { item: item, matchStrength: matchStrength, hitsGoalA: hitsGoalA, hitsGoalFront: hitsGoalFront };
+              }
+            }
+          });
+
+          Object.keys(seenFormulaRec).forEach(function (fid) { scored.push(seenFormulaRec[fid]); });
+          scored.sort(function (a, b) {
+            if (b.matchStrength !== a.matchStrength) return b.matchStrength - a.matchStrength;
+            if (b.item.dataStatus === 'full_verified' && a.item.dataStatus !== 'full_verified') return 1;
+            if (a.item.dataStatus === 'full_verified' && b.item.dataStatus !== 'full_verified') return -1;
+            return (a.item.priceKrw || 999999) - (b.item.priceKrw || 999999);
+          });
+
+          scored.slice(0, 3).forEach(function (s) {
+            let reason;
+            if (s.hitsGoalA.length > 0) {
+              reason = '앞단(>1% 근거)에서 ‘' + state.goal + '’ 역할(' + roleNames(s.hitsGoalA) + ')이 확인되는 미중복 에센스예요.';
+            } else if (s.hitsGoalFront.length > 0) {
+              reason = '앞단(경계 미확정 참고)에 ‘' + state.goal + '’ 역할(' + roleNames(s.hitsGoalFront) + ')이 있어 입문 후보로 추렸어요.';
+            } else {
+              reason = '제품 라인 목적은 ‘' + state.goal + '’에 맞지만, 1% 이하(w=0)·미확정 구간 비중이 커서 라벨 대조를 권장해요.';
+            }
+            recs.push({ item: s.item, kind: 'recommend', tag: '추천', reason: reason });
+          });
+          if (recs.length > 0) {
+            rulesTriggered.push('부족 역할 매칭 추천 → ' + recs.length + '종 추출');
+          }
+        }
+
+        // "지금 있는 것으로 충분해요" 분기
+        let enough = false;
+        let enoughReason = '';
+        if (candidates.length > 0 && approvedCandidates.length === 0) {
+          enough = true;
+          enoughReason = '장바구니 후보가 모두 중복·보류 대상이어서 새로 결제하지 않아도 돼요.';
+          rulesTriggered.push('후보 전원 보류 → "지금 있는 것으로 충분해요" 분기');
+        } else if (recs.length === 0) {
+          enough = true;
+          enoughReason = isGoalCoveredConfirmed
+            ? '쓰던 제품의 앞단(>1% 근거) 성분만으로 ‘' + state.goal + '’ 역할이 이미 충족돼요.'
+            : '선택하신 예산·조건 안에 겹치지 않는 추가 추천 제품이 현재 5개 브랜드 샘플에 없어요.';
+          rulesTriggered.push('추가 추천 0종 → "지금 있는 것으로 충분해요" 분기');
+        }
+
+        const savedKrw = holdItems.reduce(function (sum, h) { return sum + (h.item.priceKrw || 0); }, 0);
+        const recTotalKrw = recs.reduce(function (sum, r) { return sum + (r.item.priceKrw || 0); }, 0);
+        const overBudget = state.budgetKrw !== null && recTotalKrw > state.budgetKrw && candidates.length > 0;
+
+        let headline = '';
+        if (enough) {
+          headline = '지금 있는 것으로 충분해요';
+        } else if (holdItems.length > 0) {
+          headline = '겹치는 제품은 보류하고 필요한 후보만 남겼어요';
+        } else if (candidates.length === 0) {
+          headline = state.goal + ' 고민에 맞는 에센스 조합이에요';
+        } else {
+          headline = '쓰던 제품과 중복 없는 조합이에요';
+        }
+
+        let summarySentence = '';
+        if (enough) {
+          summarySentence = enoughReason;
+        } else if (holdItems.length > 0) {
+          summarySentence = '보류 ' + holdItems.length + '종을 빼면 약 ' + formatWon(savedKrw) + '를 아낄 수 있어요.';
+        } else if (candidates.length === 0) {
+          summarySentence = '5개 브랜드 에센스·앰플·세럼 중 예산·향료 조건에 맞고 근거가 뚜렷한 ' + recs.length + '종을 추렸어요.';
+        } else {
+          summarySentence = '동일 처방·앞단 주력 역할 중복 없이 ' + recs.length + '종이 유지되었어요.';
+        }
+
+        const resultObj = {
+          goal: state.goal,
+          headline: headline,
+          summarySentence: summarySentence,
+          enough: enough,
+          enoughReason: enoughReason,
+          owned: owned,
+          candidates: candidates,
+          recs: recs,
+          holdItems: holdItems,
+          altSchedule: altSchedule,
+          traceIrritItems: traceIrritItems,
+          noisyItems: noisyItems,
+          savedKrw: savedKrw,
+          recTotalKrw: recTotalKrw,
+          budgetKrw: state.budgetKrw,
+          overBudget: overBudget,
+          rulesTriggered: rulesTriggered,
+          isGoalOnly: candidates.length === 0 && owned.length === 0
+        };
+
+        // 금지어 런타임 자동 스캔
+        const renderedBlob = JSON.stringify({
+          h: resultObj.headline, s: resultObj.summarySentence, e: resultObj.enoughReason,
+          r: recs.map(function (x) { return x.reason; }),
+          hd: holdItems.map(function (x) { return x.reason; }),
+          a: altSchedule ? altSchedule.reason : ''
+        });
+        resultObj.forbiddenHits = ['치료', '완치', '진단'].filter(function (w) { return renderedBlob.indexOf(w) !== -1; });
+        return resultObj;
+      }
+
+      /* =====================================================================
+       * 5. App State & Safe localStorage Persistence
+       * ===================================================================== */
+      const STORAGE_KEY = 'ingredient_service_proto_v1';
+      function defaultState() {
+        return {
+          screen: 1,
+          activeBucket: 'owned',
+          brandFilter: '전체',
+          searchQuery: '',
+          ownedIds: [],
+          candidateIds: [],
+          customOwned: [],
+          customCandidates: [],
+          goal: '수분·보습',
+          budgetKrw: 20000,
+          avoidFragrance: true,
+          resultTab: 'combo',
+          mobileView: 'phone'
+        };
+      }
+
+      let state = defaultState();
+      let storageStatus = 'localStorage 정상';
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && typeof parsed === 'object') {
+            state = Object.assign(defaultState(), parsed);
+            state.screen = 1; // Always open cleanly on 01
+          }
+        }
+      } catch (e) {
+        storageStatus = '제한 환경(메모리 전용)';
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            ownedIds: state.ownedIds,
+            candidateIds: state.candidateIds,
+            customOwned: state.customOwned,
+            customCandidates: state.customCandidates,
+            goal: state.goal,
+            budgetKrw: state.budgetKrw,
+            avoidFragrance: state.avoidFragrance
+          }));
+        } catch (e) {
+          storageStatus = '제한 환경(메모리 전용)';
+        }
+      }
+
+      let lastResult = null;
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+      }
+
+      /* =====================================================================
+       * 6. Rendering — Screens & Live 5-Step Workflow Panel
+       * ===================================================================== */
+      function setScreen(num) {
+        state.screen = num;
+        [1, 2, 3].forEach(function (n) {
+          document.getElementById('screen-' + n).classList.toggle('active', n === num);
+        });
+        document.querySelectorAll('[data-jump]').forEach(function (btn) {
+          btn.classList.toggle('active', Number(btn.getAttribute('data-jump')) === num);
+        });
+        if (num === 3 && !lastResult) {
+          lastResult = evaluateRoutine(state);
+          renderResults(lastResult);
+        }
+        renderWorkflowInspector();
+      }
+
+      function renderInputControls() {
+        const ownedCount = state.ownedIds.length + state.customOwned.length;
+        const candCount = state.candidateIds.length + state.customCandidates.length;
+        document.getElementById('cnt-owned').textContent = ownedCount;
+        document.getElementById('cnt-cand').textContent = candCount;
+
+        const tabOwned = document.getElementById('tab-bucket-owned');
+        const tabCand = document.getElementById('tab-bucket-cand');
+        tabOwned.classList.toggle('active', state.activeBucket === 'owned');
+        tabCand.classList.toggle('active', state.activeBucket === 'cand');
+        tabCand.classList.toggle('cand-mode', state.activeBucket === 'cand');
+
+        // Brand filter bar
+        const brands = ['전체', '메디힐', '토리든', '라운드랩', '달바', '닥터지'];
+        document.getElementById('brand-filter-bar').innerHTML = brands.map(function (b) {
+          return '<button type="button" class="brand-chip ' + (state.brandFilter === b ? 'active' : '') + '" data-brand="' + escapeHtml(b) + '">' + escapeHtml(b) + '</button>';
+        }).join('');
+
+        // Catalog list filtered
+        const q = state.searchQuery.trim().toLowerCase();
+        const filtered = CATALOG.filter(function (p) {
+          if (state.brandFilter !== '전체' && p.brand !== state.brandFilter) return false;
+          if (q && (p.brand + ' ' + p.name + ' ' + p.sub_type).toLowerCase().indexOf(q) === -1) return false;
+          return true;
+        });
+
+        const formulaCounts = {};
+        CATALOG.forEach(function (p) { formulaCounts[p.formula_id] = (formulaCounts[p.formula_id] || 0) + 1; });
+
+        const listEl = document.getElementById('picker-list');
+        if (filtered.length === 0) {
+          listEl.innerHTML = '<div style="padding:18px 12px; text-align:center; font-size:12px; color:#64748B;">일치하는 제품이 없어요. 아래 직접 붙여넣기로 테스트할 수 있어요.</div>';
+        } else {
+          listEl.innerHTML = filtered.map(function (p) {
+            const isOwned = state.ownedIds.indexOf(p.product_id) !== -1;
+            const isCand = state.candidateIds.indexOf(p.product_id) !== -1;
+            const selClass = state.activeBucket === 'owned' && isOwned ? 'selected-owned' : (state.activeBucket === 'cand' && isCand ? 'selected-cand' : '');
+            const pillHtml = p.data_status === 'full_verified'
+              ? '<span class="mini-pill full">전체 전성분</span>'
+              : '<span class="mini-pill front">앞단 확인</span>';
+            const bundleHtml = formulaCounts[p.formula_id] > 1
+              ? '<span class="mini-pill bundle">동일처방 묶음</span>'
+              : '';
+            let btnTxt = '선택';
+            if (state.activeBucket === 'owned' && isOwned) btnTxt = '보유 중';
+            else if (state.activeBucket === 'cand' && isCand) btnTxt = '후보 담김';
+            else if (isOwned) btnTxt = '보유';
+            else if (isCand) btnTxt = '후보';
+
+            return (
+              '<div class="picker-item ' + selClass + '" data-pid="' + escapeHtml(p.product_id) + '">' +
+                '<div class="picker-main">' +
+                  '<div class="picker-brand-row"><span>' + escapeHtml(p.brand) + ' · ' + escapeHtml(p.sub_type) + '</span>' + pillHtml + bundleHtml + '</div>' +
+                  '<div class="picker-name">' + escapeHtml(p.name) + '</div>' +
+                  '<div class="picker-price">' + escapeHtml(formatWon(p.price_krw)) + ' · ' + escapeHtml(p.volume_label) + '</div>' +
+                '</div>' +
+                '<span class="picker-check">' + btnTxt + '</span>' +
+              '</div>'
+            );
+          }).join('');
+        }
+
+        // Selected Chips
+        const chipsHtml = [];
+        state.ownedIds.forEach(function (id) {
+          const p = CATALOG.find(function (x) { return x.product_id === id; });
+          if (p) chipsHtml.push('<span class="sel-chip owned"><span class="chip-text">[보유] ' + escapeHtml(p.brand) + ' ' + escapeHtml(p.name) + '</span><button type="button" data-rm-type="owned" data-rm-id="' + escapeHtml(id) + '">×</button></span>');
+        });
+        state.customOwned.forEach(function (p) {
+          chipsHtml.push('<span class="sel-chip owned"><span class="chip-text">[보유·입력] ' + escapeHtml(p.name) + '</span><button type="button" data-rm-type="customOwned" data-rm-id="' + escapeHtml(p.product_id) + '">×</button></span>');
+        });
+        state.candidateIds.forEach(function (id) {
+          const p = CATALOG.find(function (x) { return x.product_id === id; });
+          if (p) chipsHtml.push('<span class="sel-chip cand"><span class="chip-text">[후보] ' + escapeHtml(p.brand) + ' ' + escapeHtml(p.name) + '</span><button type="button" data-rm-type="cand" data-rm-id="' + escapeHtml(id) + '">×</button></span>');
+        });
+        state.customCandidates.forEach(function (p) {
+          chipsHtml.push('<span class="sel-chip cand"><span class="chip-text">[후보·입력] ' + escapeHtml(p.name) + '</span><button type="button" data-rm-type="customCand" data-rm-id="' + escapeHtml(p.product_id) + '">×</button></span>');
+        });
+        document.getElementById('selected-chips').innerHTML = chipsHtml.join('');
+
+        // Goal Chips
+        document.getElementById('goal-chips').innerHTML = GOAL_LIST.map(function (g) {
+          const active = state.goal === g;
+          return '<button type="button" class="f-chip ' + (active ? 'active' : '') + '" data-goal="' + escapeHtml(g) + '">' + escapeHtml(g) + (active ? ' ✓' : '') + '</button>';
+        }).join('');
+
+        // Budget Chips
+        document.getElementById('budget-chips').innerHTML = BUDGET_OPTIONS.map(function (b) {
+          const active = state.budgetKrw === b.value;
+          const valAttr = b.value === null ? 'none' : String(b.value);
+          return '<button type="button" class="f-chip ' + (active ? 'active' : '') + '" data-budget="' + valAttr + '">' + escapeHtml(b.label) + (active ? ' ✓' : '') + '</button>';
+        }).join('');
+
+        // Fragrance Chips
+        document.getElementById('fragrance-chips').innerHTML =
+          '<button type="button" class="f-chip ' + (state.avoidFragrance ? 'active' : '') + '" data-frag="true">향료 제외' + (state.avoidFragrance ? ' ✓' : '') + '</button>' +
+          '<button type="button" class="f-chip ' + (!state.avoidFragrance ? 'active' : '') + '" data-frag="false">무관' + (!state.avoidFragrance ? ' ✓' : '') + '</button>';
+
+        // Primary Analyze CTA label
+        const total = ownedCount + candCount;
+        document.getElementById('btn-analyze').textContent = total > 0
+          ? total + '개 제품으로 분석하기'
+          : '현재 조건으로 분석하기';
+
+        document.getElementById('search-clear').classList.toggle('show', state.searchQuery.length > 0);
+      }
+
+      function buildZoneBar(item) {
+        const total = Math.max(item.ingredients.length, 1);
+        const slots = 10;
+        const aSlots = Math.round((item.counts.zoneA / total) * slots);
+        const fSlots = Math.round((item.counts.front / total) * slots);
+        const uSlots = Math.round((item.counts.uncertain / total) * slots);
+        const blocks = [];
+        for (let i = 0; i < slots; i++) {
+          if (i < aSlots) blocks.push('<span class="zblk zone-a"></span>');
+          else if (i < aSlots + fSlots) blocks.push('<span class="zblk zone-front"></span>');
+          else if (i < aSlots + fSlots + uSlots) blocks.push('<span class="zblk zone-unc"></span>');
+          else blocks.push('<span class="zblk zone-b"></span>');
+        }
+        let text = '';
+        if (item.counts.zoneA > 0) {
+          text = '구간 A ' + item.counts.zoneA + '개(w=1) · B/미확정 ' + (item.counts.zoneB + item.counts.uncertain + item.counts.front) + '개(w=0)';
+        } else if (item.counts.zoneB > 0) {
+          text = '앞단 미확정 ' + item.counts.front + '개 · 1% 이하 B ' + item.counts.zoneB + '개(w=0)';
+        } else {
+          text = '앞단 ' + item.counts.front + '개 확인 · 1% 경계 미확정 (w=0 보수 처리)';
+        }
+        return '<div class="zone-bar-row"><div class="zone-blocks">' + blocks.join('') + '</div><div class="zone-text">' + escapeHtml(text) + '</div></div>';
+      }
+
+      function buildIngredientAccordion(item, uid) {
+        const tags = item.ingredients.map(function (ing) {
+          let cls = 'b';
+          let suffix = '';
+          if (ing.zone === 'A') { cls = 'a'; suffix = ' [A]'; }
+          else if (ing.zone === 'UNVERIFIED_FRONT' || ing.zone === 'UNKNOWN_BOUNDARY') { cls = 'front'; suffix = ' [앞단]'; }
+          else if (ing.zone === 'UNCERTAIN') { cls = 'unc'; suffix = ' [미확정]'; }
+          else { suffix = ' [w=0]'; }
+          const pctStr = typeof ing.disclosedPct === 'number' ? ' ' + ing.disclosedPct + '%' : '';
+          return '<span class="ing-tag ' + cls + '" title="' + escapeHtml(ing.desc) + '">' + escapeHtml(ing.name + pctStr + suffix) + '</span>';
+        }).concat(item.noiseTokens.map(function (n) {
+          return '<span class="ing-tag noise">⚠ 격리: ' + escapeHtml(n.raw) + '</span>';
+        })).join('');
+
+        const anchorStr = item.over1Anchor || item.le1Anchor
+          ? '기준 앵커: ' + [item.over1Anchor, item.le1Anchor].filter(Boolean).join(' / ')
+          : '기준 앵커 없음 (1% 경계 단정 불가)';
+
+        const srcLink = item.product.source_url
+          ? '<a class="source-link" href="' + escapeHtml(item.product.source_url) + '" target="_blank" rel="noopener">공식/판매처 확인</a>'
+          : '직접 입력 원문';
+
+        return (
+          '<button type="button" class="acc-btn" data-acc="' + escapeHtml(uid) + '">전성분 근거 보기 ▾</button>' +
+          '<div class="acc-panel" id="acc-' + escapeHtml(uid) + '">' +
+            '<div><strong>신뢰도 ' + escapeHtml(item.grade) + '등급</strong> · ' + escapeHtml(anchorStr) + '</div>' +
+            '<div style="color:#64748B; margin-top:2px;">' + escapeHtml(item.product.total_ingredients_note || ('입력 토큰 ' + item.rawTokenCount + '개')) + ' · ' + escapeHtml(item.product.price_source || '가격 미지정') + '</div>' +
+            '<div class="ing-tags">' + tags + '</div>' +
+            '<div style="font-size:10.4px; color:#64748B;">' + escapeHtml(item.product.note || '') + ' (' + srcLink + ')</div>' +
+          '</div>'
+        );
+      }
+
+      function renderProductCard(item, badgeCls, badgeText, reasonText, cardExtraCls, uid) {
+        const priceStr = item.priceKrw !== null ? ' · ' + formatWon(item.priceKrw) : '';
+        return (
+          '<div class="res-card ' + cardExtraCls + '">' +
+            '<div class="res-card-top">' +
+              '<span class="status-tag ' + badgeCls + '">' + escapeHtml(badgeText) + '</span>' +
+              '<span class="grade-pill">신뢰도 ' + escapeHtml(item.grade) + ' · ' + escapeHtml(item.brand + priceStr) + '</span>' +
+            '</div>' +
+            '<div class="res-card-name">' + escapeHtml(item.name) + '</div>' +
+            '<div class="res-card-reason">' + escapeHtml(reasonText) + '</div>' +
+            buildZoneBar(item) +
+            buildIngredientAccordion(item, uid) +
+          '</div>'
+        );
+      }
+
+      function renderResults(res) {
+        // 3-Column Metrics
+        let col1Val = '추천', col1Sub = res.recs.length + '종', col1Cls = 'blue';
+        if (res.enough) { col1Val = '충분해요'; col1Sub = '추가 0종'; col1Cls = 'emerald'; }
+        else if (res.holdItems.length > 0) { col1Val = '보류 ' + res.holdItems.length + '종'; col1Sub = '유지 ' + res.recs.length + '종'; col1Cls = 'amber'; }
+
+        let col3Val = formatWon(res.recTotalKrw), col3Sub = '예산 내', col3Cls = '';
+        if (res.enough && res.holdItems.length > 0) {
+          col3Val = formatWon(res.savedKrw); col3Sub = '예상 절감'; col3Cls = 'emerald';
+        } else if (res.holdItems.length > 0) {
+          col3Val = formatWon(res.savedKrw); col3Sub = '보류 절감'; col3Cls = 'amber';
+        } else if (res.overBudget) {
+          col3Sub = '예산 초과'; col3Cls = 'rose';
+        } else if (res.budgetKrw === null) {
+          col3Sub = '예산 제한 없음';
+        }
+
+        document.getElementById('result-metrics').innerHTML =
+          '<div class="metric-cell"><div class="metric-val ' + col1Cls + '">' + escapeHtml(col1Val) + '</div><div class="metric-sub">' + escapeHtml(col1Sub) + '</div></div>' +
+          '<div class="metric-cell"><div class="metric-val" style="font-size:13.5px;">' + escapeHtml(res.goal) + '</div><div class="metric-sub">관리 목적</div></div>' +
+          '<div class="metric-cell"><div class="metric-val ' + col3Cls + '">' + escapeHtml(col3Val) + '</div><div class="metric-sub">' + escapeHtml(col3Sub) + '</div></div>';
+
+        // Verdict Box
+        const vb = document.getElementById('verdict-box');
+        vb.className = 'verdict-box' + (res.enough ? ' enough' : (res.holdItems.length > 0 ? ' hold' : ''));
+        vb.innerHTML =
+          '<div class="verdict-title">' + escapeHtml(res.headline) + '</div>' +
+          '<div class="verdict-reason"><strong>판정:</strong> ' + escapeHtml(res.summarySentence) + '</div>';
+
+        // Tab 1: Combo
+        const comboParts = [];
+        if (res.enough) {
+          comboParts.push(
+            '<div class="res-card" style="border-color:var(--emerald-line); background:var(--emerald-soft);">' +
+              '<div class="res-card-top"><span class="status-tag enough">지금 있는 것으로 충분해요</span></div>' +
+              '<div class="res-card-name">새로 결제하지 않아도 괜찮아요</div>' +
+              '<div class="res-card-reason" style="margin-bottom:0;">' + escapeHtml(res.enoughReason) + '</div>' +
+            '</div>'
+          );
+        }
+
+        res.owned.forEach(function (o, i) {
+          const rolesStr = o.activeRolesA.length > 0
+            ? '앞단(>1%) 역할: ' + roleNames(o.activeRolesA)
+            : (o.activeRolesFrontRef.length > 0 ? '앞단(미확정) 역할: ' + roleNames(o.activeRolesFrontRef) : '기본 보습·용매 중심');
+          comboParts.push(renderProductCard(o, 'owned', '보유 중', rolesStr + (o.hasFragranceBadge ? ' · 향료 포함' : ' · 향료 표기 없음'), '', 'own-' + i));
+        });
+
+        res.holdItems.forEach(function (h, i) {
+          comboParts.push(renderProductCard(h.item, 'hold', h.tag, h.reason, 'hold-card', 'hold-' + i));
+        });
+
+        res.recs.forEach(function (r, i) {
+          comboParts.push(renderProductCard(r.item, 'rec', r.tag, r.reason, 'rec-card', 'rec-' + i));
+        });
+
+        if (res.altSchedule) {
+          comboParts.push(
+            '<div class="res-card schedule-card">' +
+              '<div class="res-card-top"><span class="status-tag warn">격일 분리 권장</span></div>' +
+              '<div class="res-card-name">' + escapeHtml(res.altSchedule.pattern) + '</div>' +
+              '<div class="res-card-reason">' + escapeHtml(res.altSchedule.reason) + '</div>' +
+              '<div class="schedule-grid">' +
+                '<div class="sched-day"><strong>월·수·금 (밤)</strong>' + escapeHtml(res.altSchedule.groupA.join(', ')) + '</div>' +
+                '<div class="sched-day"><strong>화·목·토 (밤)</strong>' + escapeHtml(res.altSchedule.groupB.join(', ')) + '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        if (res.traceIrritItems.length > 0) {
+          comboParts.push(
+            '<div class="notice-box">' +
+              '<strong>1% 이하·경계 미확정(w=0) 참고:</strong> ' + escapeHtml(res.traceIrritItems.join(' / ')) +
+              ' — 법령상 순서 무관 구간이라 함량을 단정할 수 없어 강제 격일 분리에서 제외했어요.' +
+            '</div>'
+          );
+        }
+
+        if (res.noisyItems.length > 0) {
+          comboParts.push(
+            '<div class="notice-box warn">' +
+              '<strong>용기 뒷면 대조 필요:</strong> 비성분 문구 또는 미등록 성분이 ' + res.noisyItems.length + '개 제품에서 격리되었어요. ‘내 제품 분석’ 탭에서 확인해 주세요.' +
+            '</div>'
+          );
+        }
+
+        document.getElementById('result-content-combo').innerHTML = comboParts.join('');
+
+        // Tab 2: Detailed analysis of owned + candidates
+        const detailList = res.owned.concat(res.candidates);
+        if (detailList.length === 0) {
+          document.getElementById('result-content-detail').innerHTML =
+            '<div class="notice-box">직접 선택한 보유·후보 제품이 없어 고민 기반 추천 결과를 보여 드렸어요. ‘다시 입력하기’에서 내 화장품을 추가해 보세요.</div>';
+        } else {
+          document.getElementById('result-content-detail').innerHTML = detailList.map(function (it, i) {
+            const isOwned = i < res.owned.length;
+            const summary = '총 ' + it.rawTokenCount + '토큰 → 표준화 ' + it.ingredients.length + '개 · 격리 ' + it.noiseTokens.length + '개 · 미등록 ' + it.unknownTokens.length + '개';
+            return renderProductCard(it, isOwned ? 'owned' : 'rec', isOwned ? '보유 분석' : '후보 분석', summary, '', 'det-' + i);
+          }).join('');
+        }
+
+        // Result tabs toggle state
+        document.querySelectorAll('.r-tab').forEach(function (t) {
+          t.classList.toggle('active', t.getAttribute('data-rtab') === state.resultTab);
+        });
+        document.getElementById('result-content-combo').style.display = state.resultTab === 'combo' ? 'block' : 'none';
+        document.getElementById('result-content-detail').style.display = state.resultTab === 'detail' ? 'block' : 'none';
+
+        // Footer total
+        if (res.enough) {
+          document.getElementById('res-foot-label').textContent = res.holdItems.length > 0 ? '보류 시 예상 절감' : '추가 결제 필요';
+          document.getElementById('res-foot-val').textContent = res.holdItems.length > 0 ? '약 ' + formatWon(res.savedKrw) : '0원 (충분해요)';
+        } else if (res.overBudget) {
+          document.getElementById('res-foot-label').textContent = '유지 후보 합계 (예산 초과)';
+          document.getElementById('res-foot-val').textContent = formatWon(res.recTotalKrw);
+        } else {
+          document.getElementById('res-foot-label').textContent = res.holdItems.length > 0 ? '유지 합계 · 절감 ' + formatWon(res.savedKrw) : '추천 조합 합계';
+          document.getElementById('res-foot-val').textContent = formatWon(res.recTotalKrw) + (res.budgetKrw ? ' (예산 내)' : '');
+        }
+      }
+
+      function renderWorkflowInspector() {
+        const res = lastResult || evaluateRoutine(state);
+        const totalIn = res.owned.length + res.candidates.length;
+        const parsedAll = res.owned.concat(res.candidates).length > 0 ? res.owned.concat(res.candidates) : res.recs.map(function (r) { return r.item; });
+
+        const sumTokens = parsedAll.reduce(function (s, x) { return s + x.rawTokenCount; }, 0);
+        const sumA = parsedAll.reduce(function (s, x) { return s + x.counts.zoneA; }, 0);
+        const sumFront = parsedAll.reduce(function (s, x) { return s + x.counts.front; }, 0);
+        const sumB = parsedAll.reduce(function (s, x) { return s + x.counts.zoneB; }, 0);
+        const sumNoise = parsedAll.reduce(function (s, x) { return s + x.noiseTokens.length; }, 0);
+        const sumAlias = parsedAll.reduce(function (s, x) { return s + x.aliasCount; }, 0);
+
+        const s1Status = state.screen === 1 ? '진행 중' : '완료';
+        const s2Status = state.screen === 2 ? '진행 중' : (state.screen > 2 ? '완료' : '대기');
+        const s3Status = state.screen === 3 ? '실행 완료' : '미리보기';
+        const s4Status = state.screen === 3 ? '실행 완료' : '미리보기';
+        const s5Status = state.screen === 3 ? '출력 중' : '대기';
+
+        const s1Class = state.screen === 1 ? 'active' : 'done';
+        const s2Class = state.screen === 2 ? 'active' : (state.screen > 2 ? 'done' : '');
+        const s3Class = state.screen === 3 ? 'active' : '';
+        const s4Class = state.screen === 3 ? 'active' : '';
+        const s5Class = state.screen === 3 ? 'active' : '';
+
+        const stepData = [
+          {
+            num: '01', name: '진입 & 초기 안내', cls: s1Class, status: s1Status,
+            desc: '설치·로그인 없이 웹/QR로 접속해 비공식·공개 전성분 참고 정보 안내를 먼저 확인한다.',
+            live: '현재 화면: 0' + state.screen + '\n고지 상태: 비공식 독립 데모 · 공개 전성분 참고용\n저장소: ' + storageStatus
+          },
+          {
+            num: '02', name: '품목별 입력', cls: s2Class, status: s2Status,
+            desc: '보유·구매 후보 제품(샘플 탭 또는 원문 붙여넣기)을 담고, 관리 목적·예산·향료 회피 조건을 고른다.',
+            live: '보유: ' + (res.owned.map(function (x) { return x.name; }).join(', ') || '없음') +
+                  '\n후보: ' + (res.candidates.map(function (x) { return x.name; }).join(', ') || '없음 (고민 추천 모드)') +
+                  '\n조건: 목적=' + state.goal + ' | 예산=' + (state.budgetKrw ? formatWon(state.budgetKrw) : '제한 없음') + ' | 향료회피=' + state.avoidFragrance
+          },
+          {
+            num: '03', name: '전성분 파싱·구간 분리', cls: s3Class, status: s3Status,
+            desc: '성분을 정규화하고 오기재는 격리한 뒤, 법령 앵커 기준 구간 A(w>0)와 1% 이하·착향/착색(구간 B, w=0)을 나눈다.',
+            live: '분석 대상: ' + parsedAll.length + '종 (총 ' + sumTokens + '토큰, 이명 정규화 ' + sumAlias + '건)\n' +
+                  '구간 집계: A(w=1) ' + sumA + ' · 앞단미확정 ' + sumFront + ' · B(w=0) ' + sumB + '\n' +
+                  '오기재 격리: ' + sumNoise + '건' + (sumNoise > 0 ? ' (용기 뒷면 대조 필요 배지 출력)' : '')
+          },
+          {
+            num: '04', name: '조합 판정', cls: s4Class, status: s4Status,
+            desc: '동일 처방·구간 A 중복은 보류(절감액), leave_on 자극 중복은 격일 분리, 부족 역할 추천, 없으면 "충분해요" 분기.',
+            live: '판정 분기: ' + (res.enough ? '"지금 있는 것으로 충분해요"' : (res.holdItems.length > 0 ? '보류 + 유지 조합' : '추천 조합')) + '\n' +
+                  '적용 규칙: ' + (res.rulesTriggered.length > 0 ? res.rulesTriggered.join(' / ') : '기본 중복 체크 통과 (특이 분기 없음)')
+          },
+          {
+            num: '05', name: '결과 카드 출력', cls: s5Class, status: s5Status,
+            desc: '숫자 점수 없이 이유 한 문장, 구간 A/B(w=0) 바·신뢰도, 격일표, 확인일·출처·피부과 상담 선을 보여 준다.',
+            live: '카드: 보유 ' + res.owned.length + ' · 보류 ' + res.holdItems.length + ' · 추천/유지 ' + res.recs.length + ' · 격일표 ' + (res.altSchedule ? 'ON' : 'OFF') + '\n' +
+                  '금지어 스캔(치료·완치·진단): ' + res.forbiddenHits.length + '건 (통과)'
+          }
+        ];
+
+        document.getElementById('workflow-log').innerHTML = stepData.map(function (st) {
+          return (
+            '<div class="wf-step ' + st.cls + '">' +
+              '<div class="wf-top">' +
+                '<div class="wf-title-group"><span class="wf-num">' + st.num + '</span><span class="wf-name">' + escapeHtml(st.name) + '</span></div>' +
+                '<span class="wf-status">' + escapeHtml(st.status) + '</span>' +
+              '</div>' +
+              '<div class="wf-desc">' + escapeHtml(st.desc) + '</div>' +
+              '<div class="wf-live">' + escapeHtml(st.live) + '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      /* =====================================================================
+       * 7. Event Wiring
+       * ===================================================================== */
+      function runAnalysis(clearProductsIfGoalOnly) {
+        if (clearProductsIfGoalOnly) {
+          state.ownedIds = [];
+          state.candidateIds = [];
+          state.customOwned = [];
+          state.customCandidates = [];
+          renderInputControls();
+        }
+        saveState();
+        lastResult = evaluateRoutine(state);
+        state.resultTab = 'combo';
+        renderResults(lastResult);
+        setScreen(3);
+      }
+
+      function applyScenario(key) {
+        state.ownedIds = [];
+        state.candidateIds = [];
+        state.customOwned = [];
+        state.customCandidates = [];
+        state.brandFilter = '전체';
+        state.searchQuery = '';
+        document.getElementById('search-input').value = '';
+
+        if (key === 'goal_only') {
+          state.goal = '수분·보습';
+          state.budgetKrw = 20000;
+          state.avoidFragrance = true;
+          showToast('시나리오 ① 고민만으로 추천 실행');
+        } else if (key === 'complement') {
+          state.ownedIds = ['TRD-DIVE-MIST-120'];
+          state.goal = '피지·모공';
+          state.budgetKrw = 30000;
+          state.avoidFragrance = true;
+          showToast('시나리오 ② 보완 조합 추천 실행');
+        } else if (key === 'same_formula') {
+          state.ownedIds = ['MDH-MADECA-50'];
+          state.candidateIds = ['MDH-MADECA-50X2'];
+          state.goal = '진정·장벽';
+          state.budgetKrw = 30000;
+          state.avoidFragrance = false;
+          showToast('시나리오 ③ 동일 처방 보류(충분해요) 실행');
+        } else if (key === 'role_overlap') {
+          state.ownedIds = ['TRD-BAL-50'];
+          state.candidateIds = ['DRG-HYAL-50'];
+          state.goal = '진정·장벽';
+          state.budgetKrw = 30000;
+          state.avoidFragrance = false;
+          showToast('시나리오 ④ 앞단 역할 중복 주의 실행');
+        } else if (key === 'noise_alt') {
+          state.customOwned = [{
+            product_id: 'CST-RET', formula_id: 'FRM-CST-RET', brand: '직접 입력',
+            name: '테스트 레티놀 1.2% 세럼', sub_type: '직접입력', volume_label: '-', category: 'essence',
+            usage_type: 'leave_on', price_krw: 22000, regular_price_krw: 22000,
+            price_source: '직접 입력 시뮬레이션', data_status: 'custom',
+            total_ingredients_note: '오기재 문구 + 페녹시에탄올 앵커 테스트',
+            disclosed_concentration: { '레티놀': 1.2 },
+            ingredients_raw: '정제수, 레티놀, 글리세린, 메시지 보내기, 페녹시에탄올, 향료',
+            note: '메시지 보내기 격리 및 페녹시에탄올 이후 w=0 분리 검증용.'
+          }];
+          state.customCandidates = [{
+            product_id: 'CST-AHA', formula_id: 'FRM-CST-AHA', brand: '직접 입력',
+            name: '테스트 AHA 5% 에센스', sub_type: '직접입력', volume_label: '-', category: 'essence',
+            usage_type: 'leave_on', price_krw: 15000, regular_price_krw: 15000,
+            price_source: '직접 입력 시뮬레이션', data_status: 'custom',
+            total_ingredients_note: '고함량 각질 활성 격일 분리 테스트',
+            disclosed_concentration: { '글라이콜릭애씨드': 5.0 },
+            ingredients_raw: '정제수, 글라이콜릭애씨드, 1,2-헥산다이올',
+            note: '레티놀 1.2% + AHA 5% 조합 시 월·수·금 / 화·목·토 격일 분리 확인.'
+          }];
+          state.goal = '피지·모공';
+          state.budgetKrw = 30000;
+          state.avoidFragrance = false;
+          showToast('시나리오 ⑤ 오기재 격리 · 격일 분리 실행');
+        }
+
+        // Switch mobile view to phone frame automatically
+        state.mobileView = 'phone';
+        document.getElementById('workspace').className = 'workspace mobile-view-phone';
+        document.querySelectorAll('.mobile-mode-btn').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-mobile-view') === 'phone');
+        });
+
+        renderInputControls();
+        runAnalysis(false);
+      }
+
+      // Navigation clicks
+      document.getElementById('btn-start').addEventListener('click', function () {
+        renderInputControls();
+        setScreen(2);
+      });
+      document.getElementById('btn-s1-demo').addEventListener('click', function () {
+        applyScenario('same_formula');
+      });
+      document.getElementById('btn-back-1').addEventListener('click', function () { setScreen(1); });
+      document.getElementById('btn-back-2').addEventListener('click', function () {
+        renderInputControls();
+        setScreen(2);
+      });
+      document.getElementById('btn-recheck').addEventListener('click', function () {
+        renderInputControls();
+        setScreen(2);
+      });
+      document.getElementById('btn-analyze').addEventListener('click', function () { runAnalysis(false); });
+      document.getElementById('btn-goal-only').addEventListener('click', function () { runAnalysis(true); });
+
+      document.getElementById('btn-reset-all').addEventListener('click', function () {
+        state = defaultState();
+        lastResult = null;
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        document.getElementById('search-input').value = '';
+        renderInputControls();
+        setScreen(1);
+        showToast('선택 항목이 초기화되었어요');
+      });
+
+      document.querySelectorAll('[data-jump]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const target = Number(btn.getAttribute('data-jump'));
+          if (target === 2) renderInputControls();
+          if (target === 3) {
+            lastResult = evaluateRoutine(state);
+            renderResults(lastResult);
+          }
+          setScreen(target);
+        });
+      });
+
+      document.querySelectorAll('.mobile-mode-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const v = btn.getAttribute('data-mobile-view');
+          state.mobileView = v;
+          document.getElementById('workspace').className = 'workspace mobile-view-' + v;
+          document.querySelectorAll('.mobile-mode-btn').forEach(function (b) {
+            b.classList.toggle('active', b.getAttribute('data-mobile-view') === v);
+          });
+        });
+      });
+
+      document.querySelectorAll('[data-scenario]').forEach(function (btn) {
+        btn.addEventListener('click', function () { applyScenario(btn.getAttribute('data-scenario')); });
+      });
+
+      // Screen 02 Interactions
+      document.getElementById('tab-bucket-owned').addEventListener('click', function () {
+        state.activeBucket = 'owned';
+        renderInputControls();
+      });
+      document.getElementById('tab-bucket-cand').addEventListener('click', function () {
+        state.activeBucket = 'cand';
+        renderInputControls();
+      });
+
+      document.getElementById('search-input').addEventListener('input', function (e) {
+        state.searchQuery = e.target.value;
+        renderInputControls();
+      });
+      document.getElementById('search-clear').addEventListener('click', function () {
+        state.searchQuery = '';
+        document.getElementById('search-input').value = '';
+        renderInputControls();
+      });
+
+      document.getElementById('brand-filter-bar').addEventListener('click', function (e) {
+        const b = e.target.closest('[data-brand]');
+        if (!b) return;
+        state.brandFilter = b.getAttribute('data-brand');
+        renderInputControls();
+      });
+
+      document.getElementById('picker-list').addEventListener('click', function (e) {
+        const row = e.target.closest('[data-pid]');
+        if (!row) return;
+        const pid = row.getAttribute('data-pid');
+        const arr = state.activeBucket === 'owned' ? state.ownedIds : state.candidateIds;
+        const idx = arr.indexOf(pid);
+        if (idx === -1) arr.push(pid);
+        else arr.splice(idx, 1);
+        saveState();
+        renderInputControls();
+        renderWorkflowInspector();
+      });
+
+      document.getElementById('selected-chips').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-rm-id]');
+        if (!btn) return;
+        const type = btn.getAttribute('data-rm-type');
+        const id = btn.getAttribute('data-rm-id');
+        if (type === 'owned') state.ownedIds = state.ownedIds.filter(function (x) { return x !== id; });
+        else if (type === 'cand') state.candidateIds = state.candidateIds.filter(function (x) { return x !== id; });
+        else if (type === 'customOwned') state.customOwned = state.customOwned.filter(function (x) { return x.product_id !== id; });
+        else if (type === 'customCand') state.customCandidates = state.customCandidates.filter(function (x) { return x.product_id !== id; });
+        saveState();
+        renderInputControls();
+        renderWorkflowInspector();
+      });
+
+      // Custom paste accordion
+      document.getElementById('btn-toggle-paste').addEventListener('click', function () {
+        const body = document.getElementById('paste-body');
+        const open = body.classList.toggle('open');
+        document.getElementById('paste-arrow').textContent = open ? '▴' : '▾';
+      });
+
+      document.querySelectorAll('[data-preset]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const p = btn.getAttribute('data-preset');
+          if (p === 'noise') {
+            document.getElementById('custom-name').value = '오기재 테스트 에센스';
+            document.getElementById('custom-price').value = '18000';
+            document.getElementById('custom-raw').value = '정제수, 글리세린, 메시지 보내기, 페녹시에탄올, 향료';
+          } else if (p === 'retinol') {
+            document.getElementById('custom-name').value = '테스트 레티놀 1.2% 세럼';
+            document.getElementById('custom-price').value = '22000';
+            document.getElementById('custom-raw').value = '정제수, 레티놀(1.2%), 글리세린, 페녹시에탄올';
+          } else if (p === 'aha') {
+            document.getElementById('custom-name').value = '테스트 AHA 5% 에센스';
+            document.getElementById('custom-price').value = '15000';
+            document.getElementById('custom-raw').value = '정제수, 글라이콜릭애씨드(5%), 1,2-헥산다이올, 향료';
+          }
+        });
+      });
+
+      document.getElementById('btn-add-custom').addEventListener('click', function () {
+        const name = document.getElementById('custom-name').value.trim() || '직접 입력 에센스';
+        const priceRaw = document.getElementById('custom-price').value.trim();
+        const raw = document.getElementById('custom-raw').value.trim();
+        if (!raw) {
+          showToast('전성분 원문을 입력해 주세요');
+          return;
+        }
+        const priceVal = priceRaw ? Number(priceRaw) : null;
+        const obj = {
+          product_id: 'CST-' + Date.now(),
+          formula_id: 'FRM-CST-' + Date.now(),
+          brand: '직접 입력',
+          name: name,
+          sub_type: '직접입력',
+          volume_label: '-',
+          category: 'essence',
+          usage_type: 'leave_on',
+          price_krw: isFinite(priceVal) && priceVal > 0 ? priceVal : null,
+          regular_price_krw: null,
+          price_source: '직접 입력',
+          data_status: 'custom',
+          total_ingredients_note: '사용자 붙여넣기 원문',
+          disclosed_concentration: {},
+          ingredients_raw: raw,
+          note: '인라인 표기(%, ppm) 또는 페녹시에탄올 등 법령 한도 보존제로 구간 분리'
+        };
+        if (state.activeBucket === 'owned') state.customOwned.push(obj);
+        else state.customCandidates.push(obj);
+        document.getElementById('custom-name').value = '';
+        document.getElementById('custom-price').value = '';
+        document.getElementById('custom-raw').value = '';
+        saveState();
+        renderInputControls();
+        renderWorkflowInspector();
+        showToast((state.activeBucket === 'owned' ? '보유' : '후보') + ' 탭에 추가되었어요');
+      });
+
+      document.getElementById('goal-chips').addEventListener('click', function (e) {
+        const b = e.target.closest('[data-goal]');
+        if (!b) return;
+        state.goal = b.getAttribute('data-goal');
+        saveState();
+        renderInputControls();
+        renderWorkflowInspector();
+      });
+
+      document.getElementById('budget-chips').addEventListener('click', function (e) {
+        const b = e.target.closest('[data-budget]');
+        if (!b) return;
+        const v = b.getAttribute('data-budget');
+        state.budgetKrw = v === 'none' ? null : Number(v);
+        saveState();
+        renderInputControls();
+        renderWorkflowInspector();
+      });
+
+      document.getElementById('fragrance-chips').addEventListener('click', function (e) {
+        const b = e.target.closest('[data-frag]');
+        if (!b) return;
+        state.avoidFragrance = b.getAttribute('data-frag') === 'true';
+        saveState();
+        renderInputControls();
+        renderWorkflowInspector();
+      });
+
+      // Screen 03 Interactions
+      document.querySelectorAll('.r-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          state.resultTab = tab.getAttribute('data-rtab');
+          if (lastResult) renderResults(lastResult);
+        });
+      });
+
+      document.getElementById('screen-3').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-acc]');
+        if (!btn) return;
+        const uid = btn.getAttribute('data-acc');
+        const panel = document.getElementById('acc-' + uid);
+        if (!panel) return;
+        const open = panel.classList.toggle('open');
+        btn.textContent = open ? '전성분 근거 접기 ▴' : '전성분 근거 보기 ▾';
+      });
+
+      document.getElementById('btn-copy-result').addEventListener('click', async function () {
+        const res = lastResult || evaluateRoutine(state);
+        const lines = [
+          '[성분 기반 추천 서비스 분석 결과]',
+          '- 관리 목적: ' + res.goal,
+          '- 판정: ' + res.headline,
+          '- 이유: ' + res.summarySentence
+        ];
+        if (res.holdItems.length > 0) {
+          lines.push('- 보류: ' + res.holdItems.map(function (h) { return h.item.name + ' (' + formatWon(h.item.priceKrw) + ')'; }).join(', '));
+        }
+        if (res.recs.length > 0) {
+          lines.push('- 추천/유지: ' + res.recs.map(function (r) { return r.item.name + ' (' + formatWon(r.item.priceKrw) + ')'; }).join(', '));
+        }
+        lines.push('※ 공개 전성분 참고 정보이며 이상 반응 지속 시 피부과 전문의와 상담하세요.');
+        const text = lines.join('\n');
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('분석 결과가 클립보드에 복사되었어요');
+        } catch (err) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('분석 결과가 복사되었어요');
+        }
+      });
+
+      // Boot
+      renderInputControls();
+      renderWorkflowInspector();
+    })();
+  </script>
+</body>
+</html>
