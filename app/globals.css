@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+/* 색, 글꼴, 간격은 docs/4-ui/design-principles.md가 정해지면 맞춘다. 지금은 임시값이다. */
+@theme {
+  --font-sans: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+}
+
+body {
+  word-break: keep-all;
+}
