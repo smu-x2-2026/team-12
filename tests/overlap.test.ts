@@ -5,8 +5,8 @@ import { judge, sumSavings, type Product, type Selection } from "../lib/judge/ov
 import { loadJudgeData } from "../lib/server/judge-data.ts";
 
 const data = loadJudgeData();
-const [MEDIHEAL, TORRIDEN, ROUNDLAB, DALBA, DRG, SNATURE, LAROCHE, ANUA] = [
-  "MDH-MADECA-50", "TRD-BAL-50", "RLB-PINE-30", "DLB-FIRST-100",
+const [MEDIHEAL, TORRIDEN, ROUNDLAB, DRG, SNATURE, LAROCHE, ANUA] = [
+  "MDH-MADECA-50", "TRD-BAL-50", "RLB-PINE-30",
   "DRG-HYAL-50", "SNT-SQUALANE-50", "LRP-HYALUB5-30", "ANU-TXA-30",
 ];
 const select = (part: Partial<Selection>): Selection => ({
@@ -66,12 +66,14 @@ test("위치를 모르는 제품이 섞여도 다른 쓰던 제품과 겹치면 
 });
 
 test("전성분이 미확인이면 판정하지 않고, 충분해요라고도 하지 않는다", () => {
-  const r = run({ ownedIds: [MEDIHEAL], wantedIds: [DALBA, MEDIHEAL] });
-  assert.equal(verdicts(r)[DALBA], "비교 못 함/전성분 미확인");
+  const UNREAD = "미확인제품";
+  const products = [...data.products, example(UNREAD, { ingredient_status: "미확인", ingredients: [] })];
+  const r = runWith(products, { ownedIds: [MEDIHEAL], wantedIds: [UNREAD, MEDIHEAL] });
+  assert.equal(verdicts(r)[UNREAD], "비교 못 함/전성분 미확인");
   assert.equal(r.conclusion, "비교 못 함");
-  const owned = run({ ownedIds: [DALBA], wantedIds: [ROUNDLAB] });
+  const owned = runWith(products, { ownedIds: [UNREAD], wantedIds: [ROUNDLAB] });
   assert.equal(verdicts(owned)[ROUNDLAB], "비교 못 함/전성분 미확인");
-  assert.deepEqual(owned.items[0].blockedBy, [DALBA]);
+  assert.deepEqual(owned.items[0].blockedBy, [UNREAD]);
 });
 
 test("겹치지 않고 목적에 맞으면 추천, 목적과 다르면 보류다", () => {

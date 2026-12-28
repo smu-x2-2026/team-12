@@ -22,7 +22,7 @@ const runWith = (products: Product[], part: Partial<RecommendRequest>) =>
 
 test("spec 예시 2: 라운드랩, 피지·모공, 3만 원 이하", () => {
   const r = run({ ownedIds: ["RLB-PINE-30"], budget: 30000 });
-  assert.deepEqual(ids(r), ["TRD-BAL-50", "MDH-MADECA-50"]);
+  assert.deepEqual(ids(r), ["TRD-BAL-50", "DLB-FIRST-100", "MDH-MADECA-50"]);
   assert.equal(r.headline, "쓰던 제품에 없는 성분을 더해 줄 제품이에요");
   for (const item of r.items) {
     const product = data.products.find((p) => p.id === item.productId)!;
@@ -35,7 +35,9 @@ test("spec 예시 2: 라운드랩, 피지·모공, 3만 원 이하", () => {
 
 test("추천한 제품끼리 역할이 겹치면 서로를 알린다", () => {
   const r = run({ ownedIds: ["RLB-PINE-30"], budget: 30000 });
-  assert.deepEqual(r.items.map((i) => i.chooseOneWith), [["MDH-MADECA-50"], ["TRD-BAL-50"]]);
+  assert.deepEqual(r.items.map((i) => i.chooseOneWith), [
+    ["DLB-FIRST-100", "MDH-MADECA-50"], ["TRD-BAL-50", "MDH-MADECA-50"], ["TRD-BAL-50", "DLB-FIRST-100"],
+  ]);
 });
 
 test("토리든을 쓰고 수분·보습이면 라로슈포제를 추천하지 않고, 이미 있는 성분을 알린다", () => {
@@ -69,7 +71,7 @@ test("어떤 조합에서도 추천은 목적과 관련된 성분을 새로 더�
 
 test("목적과 관련된 역할이 같은 추천끼리는 하나만 고르라고 알린다", () => {
   const r = run({ ownedIds: ["RLB-PINE-30"], goal: "톤·잡티" });
-  assert.deepEqual(ids(r), ["TRD-BAL-50", "ANU-TXA-30", "MDH-MADECA-50"]);
+  assert.deepEqual(ids(r), ["TRD-BAL-50", "DLB-FIRST-100", "ANU-TXA-30"]);
   for (const item of r.items) assert.equal(item.chooseOneWith.length, 2);
 });
 
@@ -100,6 +102,17 @@ test("향료 제외를 고르면 향료가 있는 제품은 나오지 않는다"
   const LAROCHE = "LRP-HYALUB5-30";
   assert.ok(ids(run({ goal: "진정·장벽" })).includes(LAROCHE));
   assert.ok(!ids(run({ goal: "진정·장벽", avoidFragrance: true })).includes(LAROCHE));
+});
+
+test("예시 2에서 향료를 빼면 향료가 든 달바는 나오지 않는다", () => {
+  const r = run({ ownedIds: ["RLB-PINE-30"], budget: 30000, avoidFragrance: true });
+  assert.deepEqual(ids(r), ["TRD-BAL-50", "MDH-MADECA-50"]);
+});
+
+test("닥터엘시아는 전성분이 있어도 위치 단서가 없어 추천하지 않고 이유를 알린다", () => {
+  const r = run({ ownedIds: ["RLB-PINE-30"] });
+  const althea = r.notCompared.find((i) => i.productId === "ALT-345-SERUM-30");
+  assert.equal(althea?.reason, "위치를 몰라 비교하지 못했어요");
 });
 
 test("쓰는 처방, 가격 모름, 일부 확인은 빼고 최대 3개만 고른다", () => {
