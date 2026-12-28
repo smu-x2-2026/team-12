@@ -88,6 +88,39 @@ test("기준보다 적게 겹치면 추천하되 겹치는 역할을 알린다",
   assert.match(r.items[0].reason, /역할 1개\(장벽·판테놀\)만 겹치고/);
 });
 
+test("목적과 관련된 성분이 쓰던 제품에 이미 있으면 추천하지 않는다", () => {
+  const r = run({ ownedIds: [TORRIDEN], wantedIds: [LAROCHE], goal: "수분·보습" });
+  assert.deepEqual(verdicts(r), { [LAROCHE]: "보류/이미 있는 역할" });
+  assert.match(r.items[0].reason, /이미 있어요: 장벽·판테놀\(판테놀\)/);
+  assert.equal(r.headline, "지금 있는 것으로 충분해요");
+  assert.equal(r.savings.amount, 59000);
+});
+
+test("이미 있는 것과 새로 더해지는 것을 나눈다", () => {
+  const [item] = run({ ownedIds: [ROUNDLAB], wantedIds: [TORRIDEN], goal: "피지·모공" }).items;
+  assert.deepEqual(item.comparison, {
+    owned: [{ label: "시카·식물 추출물", ingredients: ["소나무잎추출물", "병풀추출물"], inThisProduct: [] }],
+    added: [
+      { label: "톤·피지", ingredients: ["나이아신아마이드"], forGoal: true, ownedElsewhere: null },
+      { label: "장벽·판테놀", ingredients: ["판테놀"], forGoal: false, ownedElsewhere: null },
+    ],
+  });
+  const [held] = run({ ownedIds: [MEDIHEAL], wantedIds: [DRG] }).items;
+  assert.deepEqual(held.comparison?.added, []);
+  assert.deepEqual(held.comparison?.owned.map((o) => o.inThisProduct), [["나이아신아마이드"], ["판테놀"]]);
+});
+
+test("쓰던 제품의 뒤쪽에 있거나 위치를 모르면 새 성분이라고만 하지 않는다", () => {
+  const elsewhere = (ownedIds: string[]) =>
+    run({ ownedIds, wantedIds: [ROUNDLAB] }).items[0].comparison?.added[0].ownedElsewhere;
+  assert.equal(elsewhere([MEDIHEAL]), "1% 이하");
+  assert.equal(elsewhere([ANUA]), "알 수 없음");
+});
+
+test("비교하지 못한 제품에는 비교표가 없다", () => {
+  assert.equal(run({ ownedIds: [SNATURE], wantedIds: [TORRIDEN] }).items[0].comparison, null);
+});
+
 test("향료 제외는 가장 먼저 보고, 착색제는 향료로 세지 않는다", () => {
   const r = run({ ownedIds: [LAROCHE], wantedIds: [LAROCHE], avoidFragrance: true });
   assert.deepEqual(verdicts(r), { [LAROCHE]: "보류/향료" });

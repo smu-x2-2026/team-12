@@ -23,6 +23,7 @@ const runWith = (products: Product[], part: Partial<RecommendRequest>) =>
 test("spec 예시 2: 라운드랩, 피지·모공, 3만 원 이하", () => {
   const r = run({ ownedIds: ["RLB-PINE-30"], budget: 30000 });
   assert.deepEqual(ids(r), ["TRD-BAL-50", "MDH-MADECA-50"]);
+  assert.equal(r.headline, "쓰던 제품에 없는 성분을 더해 줄 제품이에요");
   for (const item of r.items) {
     const product = data.products.find((p) => p.id === item.productId)!;
     assert.ok(product.regular_price! <= 30000);
@@ -35,6 +36,41 @@ test("spec 예시 2: 라운드랩, 피지·모공, 3만 원 이하", () => {
 test("추천한 제품끼리 역할이 겹치면 서로를 알린다", () => {
   const r = run({ ownedIds: ["RLB-PINE-30"], budget: 30000 });
   assert.deepEqual(r.items.map((i) => i.chooseOneWith), [["MDH-MADECA-50"], ["TRD-BAL-50"]]);
+});
+
+test("토리든을 쓰고 수분·보습이면 라로슈포제를 추천하지 않고, 이미 있는 성분을 알린다", () => {
+  const r = run({ ownedIds: ["TRD-BAL-50"], goal: "수분·보습" });
+  assert.deepEqual(r.items, []);
+  assert.equal(r.conclusion, "찾지 못함");
+  assert.deepEqual(r.alreadyOwned, ["판테놀"]);
+});
+
+test("어떤 조합에서도 추천은 목적과 관련된 성분을 새로 더해 준다", () => {
+  const all = data.products.map((p) => p.id);
+  const owned = [...all.map((a) => [a]), ...all.flatMap((a, i) => all.slice(i + 1).map((b) => [a, b]))];
+  let count = 0;
+  for (const goal of Object.keys(data.goalRoles)) {
+    for (const ownedIds of owned) {
+      const r = run({ ownedIds, goal });
+      for (const item of r.items) {
+        count += 1;
+        assert.ok(item.comparison?.added.some((a) => a.forGoal), `${ownedIds} ${goal} ${item.productId}`);
+      }
+      // "없는 성분"이라는 제목은 쓰던 제품 어디에도 없을 때만 쓴다
+      if (r.headline === "쓰던 제품에 없는 성분을 더해 줄 제품이에요") {
+        for (const item of r.items) {
+          assert.ok(item.comparison!.added.every((a) => !a.forGoal || a.ownedElsewhere === null));
+        }
+      }
+    }
+  }
+  assert.ok(count > 0);
+});
+
+test("목적과 관련된 역할이 같은 추천끼리는 하나만 고르라고 알린다", () => {
+  const r = run({ ownedIds: ["RLB-PINE-30"], goal: "톤·잡티" });
+  assert.deepEqual(ids(r), ["TRD-BAL-50", "ANU-TXA-30", "MDH-MADECA-50"]);
+  for (const item of r.items) assert.equal(item.chooseOneWith.length, 2);
 });
 
 test("예산이 바뀌면 추천도 바뀌고, 예산과 같은 가격은 들어간다", () => {

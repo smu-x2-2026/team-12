@@ -20,7 +20,7 @@ type Props = {
 
 const LISTS: { key: ListKey; title: string; empty: string }[] = [
   { key: "ownedIds", title: "쓰던 것", empty: "지금 쓰는 에센스나 세럼을 담아 주세요." },
-  { key: "wantedIds", title: "사려는 것", empty: "비워 두면 우리 목록에서 추천해요." },
+  { key: "wantedIds", title: "사려는 것", empty: "비워 두면 쓰던 제품에 없거나 적은 성분이 든 제품을 찾아요." },
 ];
 
 const choiceClass =

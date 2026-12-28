@@ -61,7 +61,7 @@ export function check(request: CheckRequest): CheckResult {
       notes: item.notes,
       blockedBy: item.blockedBy.map(toName),
       chooseOneWith: chooseOneWith.map(toName),
-      evidence: item.evidence.map(({ label, ingredients }) => ({ label, ingredients })),
+      comparison: item.comparison,
       ingredients: {
         front: front.map((i) => i.name),
         frontEstimated: front.some((i) => i.basis === "추정"),
@@ -88,6 +88,7 @@ export function check(request: CheckRequest): CheckResult {
       enough: result.conclusion === "충분해요",
       headline: result.headline,
       cards: result.items.map((item) => toCard(item, item.chooseOneWith)),
+      alreadyOwned: result.alreadyOwned,
       notCompared: result.notCompared.map((item) => toCard(item)),
       savings: null,
     };
@@ -107,6 +108,7 @@ export function check(request: CheckRequest): CheckResult {
     cards: result.items
       .toSorted((a, b) => VERDICT_ORDER.indexOf(a.verdict) - VERDICT_ORDER.indexOf(b.verdict))
       .map((item) => toCard(item)),
+    alreadyOwned: [],
     notCompared: [],
     savings: held.length > 0 ? { ...result.savings, checkedAt: checkedAt ?? null } : null,
   };
