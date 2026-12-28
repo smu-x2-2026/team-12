@@ -2152,7 +2152,8 @@
       function normalizeName(rawToken) {
         const cleaned = String(rawToken || '')
           .replace(/\s*\(\s*[\d.,]+\s*(%|ppm|ppb)\s*\)\s*/gi, '')
-          .replace(/^[•·\-\d.]+\s*/, '')
+          // 목록 기호·번호("- ", "1. ")만 제거하고 1,2-헥산다이올처럼 숫자로 시작하는 성분명은 보존
+          .replace(/^(?:[•·\-]+\s*|\d+(?:[.)]\s*(?!\d)|\s+))+/, '')
           .replace(/\s+/g, ' ')
           .trim();
         const compact = cleaned.replace(/\s+/g, '');
@@ -2585,6 +2586,8 @@
         const savedKrw = holdItems.reduce(function (sum, h) { return sum + (h.item.priceKrw || 0); }, 0);
         const recTotalKrw = recs.reduce(function (sum, r) { return sum + (r.item.priceKrw || 0); }, 0);
         const overBudget = state.budgetKrw !== null && recTotalKrw > state.budgetKrw && candidates.length > 0;
+        // 추천 모드의 예산은 제품 1개 기준 필터이므로, 합계가 예산을 넘으면 '제품별 예산 내'로 구분해 표시
+        const perItemBudget = state.budgetKrw !== null && recTotalKrw > state.budgetKrw && candidates.length === 0;
 
         let headline = '';
         if (enough) {
@@ -2625,6 +2628,7 @@
           recTotalKrw: recTotalKrw,
           budgetKrw: state.budgetKrw,
           overBudget: overBudget,
+          perItemBudget: perItemBudget,
           rulesTriggered: rulesTriggered,
           isGoalOnly: candidates.length === 0 && owned.length === 0
         };
@@ -2914,6 +2918,8 @@
           col3Val = formatWon(res.savedKrw); col3Sub = '보류 절감'; col3Cls = 'amber';
         } else if (res.overBudget) {
           col3Sub = '예산 초과'; col3Cls = 'rose';
+        } else if (res.perItemBudget) {
+          col3Sub = '합계 · 제품별 예산 내';
         } else if (res.budgetKrw === null) {
           col3Sub = '예산 제한 없음';
         }
@@ -3019,7 +3025,7 @@
           document.getElementById('res-foot-val').textContent = formatWon(res.recTotalKrw);
         } else {
           document.getElementById('res-foot-label').textContent = res.holdItems.length > 0 ? '유지 합계 · 절감 ' + formatWon(res.savedKrw) : '추천 조합 합계';
-          document.getElementById('res-foot-val').textContent = formatWon(res.recTotalKrw) + (res.budgetKrw ? ' (예산 내)' : '');
+          document.getElementById('res-foot-val').textContent = formatWon(res.recTotalKrw) + (res.perItemBudget ? ' (제품별 예산 내)' : (res.budgetKrw ? ' (예산 내)' : ''));
         }
       }
 
