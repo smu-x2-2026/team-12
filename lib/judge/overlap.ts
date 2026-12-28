@@ -1,0 +1,272 @@
+// 겹침 판정과 아낄 수 있는 금액(spec.md F3, F5). 계산만 한다. 파일을 읽지 않고 화면도 모른다.
+import {
+  FRAGRANCE_ROLE,
+  readIngredients,
+  type IngredientIndex,
+  type ReadIngredient,
+} from "./ingredients.ts";
+
+export type Product = {
+  id: string;
+  brand: string;
+  name: string;
+  formula_id: string;
+  ingredient_status: "전체 확인" | "일부 확인" | "미확인";
+  ingredients: string[];
+  regular_price: number | null;
+};
+
+export type JudgeData = {
+  products: Product[];
+  index: IngredientIndex;
+  roleLabels: Record<string, string>;
+  lowContentPercent: number;
+  overlapMinRoles: number;
+  goalRoles: Record<string, string[]>;
+};
+
+export type Selection = {
+  ownedIds: string[];
+  wantedIds: string[];
+  goal: string;
+  avoidFragrance: boolean;
+};
+
+export type Verdict = "추천" | "보류" | "비교 못 함" | "더 확인";
+
+export type Rule =
+  | "향료"
+  | "쓰던 것과 같은 처방"
+  | "사려는 것끼리 같은 처방"
+  | "전성분 미확인"
+  | "역할 겹침"
+  | "위치 모름"
+  | "목적에 맞음"
+  | "목적과 다름";
+
+/** 판단에 쓴 역할과 성분 */
+export type Evidence = { role: string; label: string; ingredients: string[] };
+
+export type JudgedProduct = {
+  productId: string;
+  verdict: Verdict;
+  rule: Rule;
+  reason: string;
+  evidence: Evidence[];
+  /** 비교를 막은 제품. "비교 못 함"일 때만 있다 */
+  blockedBy: string[];
+  /** 추정이나 일부 확인처럼 함께 보여 줄 말 */
+  notes: string[];
+};
+
+export type Savings = { amount: number; unknownPriceCount: number };
+
+export type JudgeResult = {
+  conclusion: "충분해요" | "추천 있음" | "비교 못 함" | "더 확인" | "찾지 못함" | "목록에서 찾기";
+  /** "목록에서 찾기"는 추천(F4)이 정하므로 비워 둔다 */
+  headline: string | null;
+  items: JudgedProduct[];
+  savings: Savings;
+};
+
+export const ENOUGH = "지금 있는 것으로 충분해요";
+export const POSITION_UNKNOWN = "위치를 몰라 비교하지 못했어요";
+const NOTE_PARTIAL = "일부 성분만 보고 비교했어요";
+const NOTE_ESTIMATED = "성분이 앞쪽인지는 적힌 순서로 추정했어요";
+
+type Analyzed = {
+  product: Product;
+  items: ReadIngredient[];
+  /** 앞쪽에 있는 주요 역할과 그 성분 */
+  frontRoles: Map<string, ReadIngredient[]>;
+  /** 성분은 있지만 어느 것이 앞쪽인지 알 단서가 하나도 없다 */
+  positionUnknown: boolean;
+};
+
+const fullName = ({ brand, name }: Product) => `${brand} ${name}`;
+const isUnread = ({ product }: Analyzed) =>
+  product.ingredient_status === "미확인" || product.ingredients.length === 0;
+
+function analyze(product: Product, data: JudgeData): Analyzed {
+  const items = readIngredients(product.ingredients, data.index, data.lowContentPercent);
+  const frontRoles = new Map<string, ReadIngredient[]>();
+  for (const item of items) {
+    if (item.zone !== "앞쪽" || !item.mainRole || item.role === null) continue;
+    frontRoles.set(item.role, [...(frontRoles.get(item.role) ?? []), item]);
+  }
+  return {
+    product,
+    items,
+    frontRoles,
+    positionUnknown:
+      items.length > 0 &&
+      items.every((i) => i.zone === "알 수 없음" || i.zone === "따로 표시"),
+  };
+}
+
+/** 보류한 제품의 정가를 더한다. 가격을 모르는 제품은 빼고 센다 */
+export function sumSavings(held: Product[]): Savings {
+  return {
+    amount: held.reduce((sum, p) => sum + (p.regular_price ?? 0), 0),
+    unknownPriceCount: held.filter((p) => p.regular_price === null).length,
+  };
+}
+
+/** 처방이 같은 것 중 남길 하나. 정가가 낮은 것, 같으면 id 순서 */
+function pickCheapest(products: Product[]): Product {
+  const price = (p: Product) => p.regular_price ?? Number.MAX_SAFE_INTEGER;
+  return products.reduce((best, p) =>
+    price(p) < price(best) || (price(p) === price(best) && p.id < best.id) ? p : best,
+  );
+}
+
+export function judge(selection: Selection, data: JudgeData): JudgeResult {
+  const goalRoles = data.goalRoles[selection.goal];
+  if (!goalRoles) throw new Error(`모르는 관리 목적이에요: ${selection.goal}`);
+
+  // 데이터에 적힌 순서로 골라, 담은 순서가 결과에 영향을 주지 않게 한다
+  const pick = (ids: string[]) => {
+    const missing = ids.find((id) => !data.products.some((p) => p.id === id));
+    if (missing !== undefined) throw new Error(`목록에 없는 제품이에요: ${missing}`);
+    return data.products.filter((p) => ids.includes(p.id)).map((p) => analyze(p, data));
+  };
+  const owned = pick(selection.ownedIds);
+  const wanted = pick(selection.wantedIds);
+  const ownedRoles = new Set(owned.flatMap((o) => [...o.frontRoles.keys()]));
+
+  const findFragrances = (c: Analyzed) =>
+    c.items.filter((i) => i.role === FRAGRANCE_ROLE).map((i) => i.name);
+  const findSameOwned = (c: Analyzed) =>
+    owned.find((o) => o.product.formula_id === c.product.formula_id);
+
+  // 1, 2번에서 보류되지 않은 것끼리만 처방을 비교한다
+  const remaining = wanted
+    .filter((c) => !(selection.avoidFragrance && findFragrances(c).length > 0))
+    .filter((c) => !findSameOwned(c))
+    .map((c) => c.product);
+
+  const judgeOne = (candidate: Analyzed): JudgedProduct => {
+    const { product, frontRoles } = candidate;
+    const result = (
+      verdict: Verdict,
+      rule: Rule,
+      reason: string,
+      extra: Partial<JudgedProduct> = {},
+    ): JudgedProduct => ({
+      productId: product.id, verdict, rule, reason,
+      evidence: [], blockedBy: [], notes: [], ...extra,
+    });
+
+    // 1. 향료 제외
+    const fragrances = findFragrances(candidate);
+    if (selection.avoidFragrance && fragrances.length > 0) {
+      return result("보류", "향료", `빼기로 한 향료 성분이 있어요: ${fragrances.join(", ")}`);
+    }
+
+    // 2. 쓰던 제품과 같은 처방
+    const sameOwned = findSameOwned(candidate);
+    if (sameOwned) {
+      return result("보류", "쓰던 것과 같은 처방", `쓰던 ‘${fullName(sameOwned.product)}’ 제품과 처방이 같아요`);
+    }
+
+    // 3. 사려는 것끼리 같은 처방
+    const keeper = pickCheapest(remaining.filter((p) => p.formula_id === product.formula_id));
+    if (keeper.id !== product.id) {
+      return result("보류", "사려는 것끼리 같은 처방", `사려는 ‘${fullName(keeper)}’ 제품과 처방이 같아 하나면 돼요`);
+    }
+
+    // 4. 전성분 미확인
+    if (isUnread(candidate)) {
+      return result("비교 못 함", "전성분 미확인", "전성분을 확인하지 못해 비교할 수 없어요", {
+        blockedBy: [product.id],
+      });
+    }
+
+    const hasPartial = [candidate, ...owned].some((a) => a.product.ingredient_status === "일부 확인");
+    const support = (roles: string[], sources: Analyzed[]) => {
+      const evidence = roles.map((role) => ({
+        role,
+        label: data.roleLabels[role] ?? role,
+        ingredients: (frontRoles.get(role) ?? []).map((i) => i.name),
+      }));
+      const estimated = roles.some((role) =>
+        sources.some((s) => s.frontRoles.get(role)?.some((i) => i.basis === "추정")),
+      );
+      const notes = [
+        ...(estimated ? [NOTE_ESTIMATED] : []),
+        ...(hasPartial ? [NOTE_PARTIAL] : []),
+      ];
+      const text = evidence.map((e) => `${e.label}(${e.ingredients.join(", ")})`).join(", ");
+      return { evidence, notes, text };
+    };
+
+    // 5. 앞쪽 주요 역할이 겹침
+    const shared = [...frontRoles.keys()].filter((role) => ownedRoles.has(role));
+    if (shared.length >= data.overlapMinRoles) {
+      const { evidence, notes, text } = support(shared, [candidate, ...owned]);
+      return result("보류", "역할 겹침", `쓰던 제품과 역할 ${shared.length}개가 겹쳐요: ${text}`, { evidence, notes });
+    }
+
+    // 6. 겹치지 않는다고 말할 근거가 없음
+    const unread = owned.filter(isUnread);
+    if (unread.length > 0) {
+      return result("비교 못 함", "전성분 미확인", "쓰던 제품의 전성분을 확인하지 못해 비교할 수 없어요", {
+        blockedBy: unread.map((o) => o.product.id),
+      });
+    }
+    // 쓰던 것이 없으면 겹칠 것도 없으니, 사려는 제품의 위치만 본다
+    const unplaced = [candidate, ...owned].filter((a) => a.positionUnknown);
+    if (unplaced.length > 0) {
+      return result("비교 못 함", "위치 모름", POSITION_UNKNOWN, {
+        blockedBy: unplaced.map((a) => a.product.id),
+      });
+    }
+
+    // 7. 겹치지 않고 목적에 맞음
+    const matched = goalRoles.filter((role) => frontRoles.has(role));
+    if (matched.length > 0) {
+      const { evidence, notes, text } = support(matched, [candidate]);
+      if (product.ingredient_status !== "전체 확인") {
+        return result("더 확인", "목적에 맞음", "많이 겹치지 않지만 전성분을 더 확인해야 해요", { evidence, notes });
+      }
+      // 기준보다 적게 겹친 것을 "겹치지 않는다"고 쓰지 않는다
+      const sharedLabels = shared.map((role) => data.roleLabels[role] ?? role).join(", ");
+      const prefix =
+        owned.length === 0
+          ? ""
+          : shared.length === 0
+            ? "쓰던 제품과 겹치지 않고, "
+            : `쓰던 제품과 역할 ${shared.length}개(${sharedLabels})만 겹치고, `;
+      return result("추천", "목적에 맞음", `${prefix}고른 목적과 관련된 성분이 앞쪽에 있어요: ${text}`, { evidence, notes });
+    }
+
+    // 8. 겹치지 않지만 목적과 다름
+    return result("보류", "목적과 다름", "고른 목적과 달라요", {
+      notes: hasPartial ? [NOTE_PARTIAL] : [],
+    });
+  };
+
+  const items = wanted.map(judgeOne);
+  const has = (verdict: Verdict) => items.some((i) => i.verdict === verdict);
+  const conclude = (): Pick<JudgeResult, "conclusion" | "headline"> => {
+    if (items.length === 0) {
+      return goalRoles.every((role) => ownedRoles.has(role))
+        ? { conclusion: "충분해요", headline: ENOUGH }
+        : { conclusion: "목록에서 찾기", headline: null };
+    }
+    if (has("추천")) return { conclusion: "추천 있음", headline: "필요한 것만 남겼어요" };
+    if (has("비교 못 함")) return { conclusion: "비교 못 함", headline: "비교하지 못한 제품이 있어요" };
+    if (has("더 확인")) return { conclusion: "더 확인", headline: "더 확인해야 할 제품이 있어요" };
+    // 쓰던 것이 없는데 "지금 있는 것"이라고 말할 수는 없다
+    return owned.length > 0
+      ? { conclusion: "충분해요", headline: ENOUGH }
+      : { conclusion: "찾지 못함", headline: "조건에 맞는 제품을 찾지 못했어요" };
+  };
+
+  const heldIds = new Set(items.filter((i) => i.verdict === "보류").map((i) => i.productId));
+  return {
+    ...conclude(),
+    items,
+    savings: sumSavings(wanted.map((w) => w.product).filter((p) => heldIds.has(p.id))),
+  };
+}

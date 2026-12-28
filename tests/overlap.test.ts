@@ -1,0 +1,163 @@
+// 실행: node --test "tests/*.test.ts"
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { judge, sumSavings, type Product, type Selection } from "../lib/judge/overlap.ts";
+import { loadJudgeData } from "../lib/server/judge-data.ts";
+
+const data = loadJudgeData();
+const [MEDIHEAL, TORRIDEN, ROUNDLAB, DALBA, DRG, SNATURE, LAROCHE, ANUA] = [
+  "MDH-MADECA-50", "TRD-BAL-50", "RLB-PINE-30", "DLB-FIRST-100",
+  "DRG-HYAL-50", "SNT-SQUALANE-50", "LRP-HYALUB5-30", "ANU-TXA-30",
+];
+const select = (part: Partial<Selection>): Selection => ({
+  ownedIds: [], wantedIds: [], goal: "진정·장벽", avoidFragrance: false, ...part,
+});
+const run = (part: Partial<Selection>) => judge(select(part), data);
+
+/** 지어낸 예시 제품으로 판정한다 */
+const example = (id: string, part: Partial<Product> = {}): Product => ({
+  id, brand: "예시", name: id, formula_id: id, ingredient_status: "전체 확인",
+  ingredients: ["정제수", "판테놀(2%)"], regular_price: 10000, ...part,
+});
+const runWith = (products: Product[], part: Partial<Selection>) =>
+  judge(select(part), { ...data, products });
+const verdicts = (r: ReturnType<typeof run>) =>
+  Object.fromEntries(r.items.map((i) => [i.productId, `${i.verdict}/${i.rule}`]));
+
+test("spec 예시 1: 보류 2개, 이유, 충분해요, 두 제품 정가의 합", () => {
+  const r = run({ ownedIds: [MEDIHEAL, TORRIDEN], wantedIds: [MEDIHEAL, DRG] });
+  assert.deepEqual(verdicts(r), {
+    [MEDIHEAL]: "보류/쓰던 것과 같은 처방",
+    [DRG]: "보류/역할 겹침",
+  });
+  const drg = r.items.find((i) => i.productId === DRG)!;
+  assert.deepEqual(drg.evidence.map((e) => [e.label, e.ingredients]), [
+    ["톤·피지", ["나이아신아마이드"]], ["장벽·판테놀", ["판테놀"]],
+  ]);
+  assert.match(drg.reason, /나이아신아마이드.*판테놀/);
+  assert.equal(r.headline, "지금 있는 것으로 충분해요");
+  assert.deepEqual(r.savings, { amount: 59000, unknownPriceCount: 0 });
+});
+
+test("담는 순서를 바꾸거나 두 번 담아도 결과가 같다", () => {
+  const a = run({ ownedIds: [MEDIHEAL, TORRIDEN], wantedIds: [MEDIHEAL, DRG, ROUNDLAB] });
+  const b = run({ ownedIds: [TORRIDEN, MEDIHEAL], wantedIds: [ROUNDLAB, DRG, MEDIHEAL, DRG] });
+  assert.deepEqual(a, b);
+});
+
+test("쓰던 제품의 위치를 모르면 겹치지 않는다고 하지 않는다", () => {
+  const r = run({ ownedIds: [SNATURE], wantedIds: [TORRIDEN], goal: "피지·모공" });
+  assert.equal(r.items[0].verdict, "비교 못 함");
+  assert.equal(r.items[0].reason, "위치를 몰라 비교하지 못했어요");
+  assert.deepEqual(r.items[0].blockedBy, [SNATURE]);
+  assert.notEqual(r.conclusion, "충분해요");
+  assert.equal(r.savings.amount, 0);
+});
+
+test("사려는 제품의 위치를 모를 때도 비교하지 못했다고 알린다", () => {
+  const r = run({ ownedIds: [MEDIHEAL], wantedIds: [SNATURE] });
+  assert.deepEqual(verdicts(r), { [SNATURE]: "비교 못 함/위치 모름" });
+  assert.deepEqual(r.items[0].blockedBy, [SNATURE]);
+});
+
+test("위치를 모르는 제품이 섞여도 다른 쓰던 제품과 겹치면 보류다", () => {
+  const r = run({ ownedIds: [SNATURE, MEDIHEAL], wantedIds: [DRG] });
+  assert.deepEqual(verdicts(r), { [DRG]: "보류/역할 겹침" });
+});
+
+test("전성분이 미확인이면 판정하지 않고, 충분해요라고도 하지 않는다", () => {
+  const r = run({ ownedIds: [MEDIHEAL], wantedIds: [DALBA, MEDIHEAL] });
+  assert.equal(verdicts(r)[DALBA], "비교 못 함/전성분 미확인");
+  assert.equal(r.conclusion, "비교 못 함");
+  const owned = run({ ownedIds: [DALBA], wantedIds: [ROUNDLAB] });
+  assert.equal(verdicts(owned)[ROUNDLAB], "비교 못 함/전성분 미확인");
+  assert.deepEqual(owned.items[0].blockedBy, [DALBA]);
+});
+
+test("겹치지 않고 목적에 맞으면 추천, 목적과 다르면 보류다", () => {
+  const r = run({ ownedIds: [ANUA], wantedIds: [ROUNDLAB] });
+  assert.deepEqual(verdicts(r), { [ROUNDLAB]: "추천/목적에 맞음" });
+  assert.match(r.items[0].reason, /소나무잎추출물/);
+  const other = run({ ownedIds: [ANUA], wantedIds: [ROUNDLAB], goal: "톤·잡티" });
+  assert.deepEqual(verdicts(other), { [ROUNDLAB]: "보류/목적과 다름" });
+});
+
+test("기준보다 적게 겹치면 추천하되 겹치는 역할을 알린다", () => {
+  const r = run({ ownedIds: [LAROCHE], wantedIds: [MEDIHEAL], goal: "피지·모공" });
+  assert.equal(r.items[0].verdict, "추천");
+  assert.match(r.items[0].reason, /역할 1개\(장벽·판테놀\)만 겹치고/);
+});
+
+test("향료 제외는 가장 먼저 보고, 착색제는 향료로 세지 않는다", () => {
+  const r = run({ ownedIds: [LAROCHE], wantedIds: [LAROCHE], avoidFragrance: true });
+  assert.deepEqual(verdicts(r), { [LAROCHE]: "보류/향료" });
+  const colored = runWith([example("가", { ingredients: ["판테놀(2%)", "황색4호"] })], {
+    wantedIds: ["가"], avoidFragrance: true,
+  });
+  assert.equal(colored.items[0].verdict, "추천");
+});
+
+test("사려는 것끼리 처방이 같으면 정가가 낮은 것만 남긴다", () => {
+  const products = [
+    example("비싼것", { formula_id: "F", regular_price: 20000 }),
+    example("싼것", { formula_id: "F", regular_price: 10000 }),
+    example("모름", { formula_id: "F", regular_price: null }),
+  ];
+  const r = runWith(products, { wantedIds: ["비싼것", "싼것", "모름"] });
+  assert.deepEqual(verdicts(r), {
+    비싼것: "보류/사려는 것끼리 같은 처방",
+    싼것: "추천/목적에 맞음",
+    모름: "보류/사려는 것끼리 같은 처방",
+  });
+  assert.deepEqual(r.savings, { amount: 20000, unknownPriceCount: 1 });
+});
+
+test("향료로 보류된 제품은 남길 하나로 고르지 않는다", () => {
+  const products = [
+    example("향료있음", { formula_id: "F", regular_price: 1000, ingredients: ["판테놀(2%)", "향료"] }),
+    example("향료없음", { formula_id: "F" }),
+  ];
+  const r = runWith(products, { wantedIds: ["향료있음", "향료없음"], avoidFragrance: true });
+  assert.equal(verdicts(r)["향료없음"], "추천/목적에 맞음");
+});
+
+test("일부 확인 제품은 추천하지 않고 더 확인으로 알린다", () => {
+  const r = runWith([example("일부", { ingredient_status: "일부 확인" })], { wantedIds: ["일부"] });
+  assert.equal(r.items[0].verdict, "더 확인");
+  assert.deepEqual(r.items[0].notes, ["일부 성분만 보고 비교했어요"]);
+});
+
+test("추정한 위치로 판단했으면 추정이라고 알린다", () => {
+  const estimated = run({ ownedIds: [TORRIDEN], wantedIds: [DRG] });
+  assert.deepEqual(estimated.items[0].notes, ["성분이 앞쪽인지는 적힌 순서로 추정했어요"]);
+  const disclosed = run({ wantedIds: [ROUNDLAB] });
+  assert.deepEqual(disclosed.items[0].notes, []);
+});
+
+test("사려는 것이 없으면 목적의 역할을 모두 채웠을 때만 충분해요다", () => {
+  assert.equal(run({ ownedIds: [LAROCHE] }).conclusion, "충분해요");
+  assert.equal(run({ ownedIds: [TORRIDEN] }).conclusion, "목록에서 찾기");
+  assert.equal(run({}).conclusion, "목록에서 찾기");
+});
+
+test("쓰던 것이 없으면 모두 보류여도 지금 있는 것으로 충분하다고 하지 않는다", () => {
+  const r = run({ wantedIds: [LAROCHE], avoidFragrance: true });
+  assert.equal(r.conclusion, "찾지 못함");
+});
+
+test("가격을 모르는 제품은 금액에서 빼고 센다", () => {
+  assert.deepEqual(sumSavings([example("가"), example("나", { regular_price: null })]), {
+    amount: 10000, unknownPriceCount: 1,
+  });
+  assert.deepEqual(sumSavings([]), { amount: 0, unknownPriceCount: 0 });
+});
+
+test("모르는 제품이나 목적은 오류로 알린다", () => {
+  assert.throws(() => run({ wantedIds: ["없는제품"] }));
+  assert.throws(() => run({ goal: "없는목적" }));
+});
+
+test("기준값의 역할은 모두 성분 사전에 있다", () => {
+  for (const role of Object.values(data.goalRoles).flat()) assert.ok(data.roleLabels[role], role);
+  for (const entry of data.index.values()) assert.ok(data.roleLabels[entry.role], entry.role);
+});
