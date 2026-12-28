@@ -139,7 +139,7 @@ export default function AboutPage() {
                   )}
                 </Step>
                 <Step title="필요한 것만 추천해요" gap="[--gap:84%]" />
-                <Step title="모르는 성분은 눌러 보세요" />
+                <Step title={"모르는 성분은 눌러\u00a0보세요"} />
               </ol>
             </Stage>
           </div>
@@ -204,7 +204,7 @@ function Step({ title, gap, children }: StepProps) {
             <Circles />
           </div>
         )}
-        <h2 className="max-w-md text-balance text-2xl leading-tight font-extrabold tracking-tight sm:text-5xl sm:leading-[1.15]">{title}</h2>
+        <h2 className="max-w-md text-2xl leading-tight font-extrabold tracking-tight sm:text-5xl sm:leading-[1.15]">{title}</h2>
         {children && <div className="mt-4 sm:mt-8">{children}</div>}
       </div>
     </li>
