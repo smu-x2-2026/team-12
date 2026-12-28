@@ -22,7 +22,10 @@ export default function Home() {
         <Link href="/pick" className="flex min-h-14 items-center justify-center rounded-lg bg-white text-lg font-bold text-navy hover:bg-brand-soft">
           시작하기
         </Link>
-        <p className="mt-3 text-xs leading-relaxed text-line-strong">
+        <Link href="/about" className="mt-1 flex min-h-11 items-center justify-center font-bold underline underline-offset-4">
+          서비스 소개 보기
+        </Link>
+        <p className="mt-1 text-xs leading-relaxed text-line-strong">
           수업에서 만든 비공식 서비스예요. 공개된 전성분을 바탕으로 한 참고 정보예요.
         </p>
       </main>

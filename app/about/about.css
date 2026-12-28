@@ -1,0 +1,282 @@
+/*
+ * 소개 페이지의 크기와 움직임. 움직이는 것은 transform과 opacity뿐이다.
+ * 글은 처음부터 다 보이는 것이 기본이다. 자바스크립트가 켜진 뒤 아직 화면 아래에 있는 것에만 data-wait를 붙여 잠깐 숨긴다.
+ */
+.about {
+  --about-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 휴대폰 크기. 화면 높이에 맞춘다. 줄이기 전 높이는 842px이다 */
+  --zoom: 0.44;
+  --phone-height: calc(842px * var(--zoom));
+}
+@media (min-height: 740px) {
+  .about { --zoom: 0.54; }
+}
+@media (min-height: 800px) {
+  .about { --zoom: 0.6; }
+}
+@media (min-width: 64rem) {
+  .about { --zoom: 0.64; }
+}
+@media (min-width: 64rem) and (min-height: 760px) {
+  .about { --zoom: 0.74; }
+}
+@media (min-width: 64rem) and (min-height: 900px) {
+  .about { --zoom: 0.84; }
+}
+.about-phone {
+  zoom: var(--zoom);
+}
+
+/* 휴대폰은 붙어 있고 단계의 글이 지나간다. 좁은 화면에서는 글이 휴대폰 바로 아래에 멈춘다 */
+.about-stage-phone {
+  position: sticky;
+  top: 3.5rem;
+  z-index: 10;
+  padding: 1rem 0;
+  background: white;
+}
+.about-step {
+  min-height: 95dvh;
+}
+.about-step-text {
+  position: sticky;
+  top: calc(var(--phone-height) + 5.75rem);
+}
+@media (min-width: 64rem) {
+  .about-stage-phone {
+    top: max(3.5rem, calc(50dvh + 0.75rem - var(--phone-height) / 2));
+    align-self: start;
+    padding: 1rem 1.5rem;
+    background: none;
+  }
+  .about-step {
+    min-height: 125dvh;
+    padding-bottom: 30dvh;
+  }
+  .about-step-text {
+    top: calc(50dvh - 8rem);
+  }
+  /* 첫 글이 휴대폰과 나란히 시작한다 */
+  .about-step:first-child {
+    padding-top: calc(var(--phone-height) / 2 - 8rem);
+  }
+}
+
+/* 겹친 두 원. --gap은 두 원의 중심이 떨어진 정도(원 지름의 %) */
+.about-circles {
+  position: relative;
+  aspect-ratio: 176 / 112;
+}
+.about-circle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 63.636%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+}
+.about-moving {
+  transform: translateX(var(--gap));
+  transition: transform 1.1s var(--about-ease);
+}
+.about-circle .about-moving {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+}
+
+/* 겹친 흰 자리 가운데에서 결과 이름이 번갈아 나온다. 44.5%는 --gap이 40%일 때 흰 자리의 가운데다 */
+.about-guess > span {
+  position: absolute;
+  top: 50%;
+  left: 44.5%;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+.about-guess > span:not(:last-child) {
+  opacity: 0;
+}
+
+/* 휴대폰 */
+.about-space {
+  perspective: 1500px;
+}
+.about-3d,
+.about-rotor,
+.about-turn {
+  transform-style: preserve-3d;
+}
+.about-face {
+  backface-visibility: hidden;
+}
+.about-rotor {
+  transition: transform 1.1s var(--about-ease);
+}
+@media (min-width: 64rem) {
+  .about-rotor {
+    transform: rotateX(2deg) rotateY(-8deg);
+  }
+}
+/* 가운데(180도)에서 뒷면이 보일 때 속 화면을 바꾸므로 앞뒤가 같은 빠르기여야 한다. 시간은 stage.tsx의 TURN_MS와 같다 */
+.about-turn {
+  transition: transform 900ms cubic-bezier(0.45, 0, 0.55, 1);
+}
+/* 첫 화면. --stand가 0이면 누워 있고 1이면 서 있다 */
+.about-hero-phone {
+  --lie: calc(1 - var(--stand, 0));
+  transform: rotateX(calc(var(--lie) * 34deg)) rotateY(calc(var(--lie) * -20deg)) rotateZ(calc(var(--lie) * 12deg));
+}
+
+/* 휴대폰 속에서 누를 곳을 가리키는 화살표. 끝이 정확히 누를 곳에 닿는다 */
+.about-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  opacity: 0;
+  transform: translate(188px, 420px);
+  transition:
+    transform 0.65s var(--about-ease),
+    opacity 0.2s;
+}
+.about-cursor-arrow {
+  display: block;
+  width: 33px;
+  height: 44px;
+  margin: -2px 0 0 -2px;
+  transform-origin: 2px 2px;
+}
+/* relative여야 stage.tsx가 이 칸을 기준으로 내릴 거리를 잰다 */
+.about-scroll {
+  position: relative;
+  transition: transform 2s cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+/* 나타나기 */
+[data-motion="up"],
+[data-motion="rows"] li {
+  transition:
+    opacity 1s ease-out,
+    transform 1.1s var(--about-ease);
+}
+[data-motion="rows"] li {
+  transition-delay: calc(var(--n, 0) * 200ms);
+}
+[data-motion="rows"] li > span:last-child {
+  transition:
+    opacity 0.7s ease-out,
+    transform 0.8s var(--about-ease);
+  transition-delay: calc(var(--n, 0) * 200ms + 350ms);
+}
+[data-motion="rows"] li:nth-child(2) { --n: 1; }
+[data-motion="rows"] li:nth-child(3) { --n: 2; }
+[data-motion="rows"] li:nth-child(n + 4) { --n: 3; }
+[data-motion="up"][data-wait],
+[data-motion="rows"][data-wait] li {
+  opacity: 0;
+  transform: translateY(14px);
+}
+[data-motion="rows"][data-wait] li > span:last-child {
+  opacity: 0;
+  transform: scale(0.92);
+}
+[data-motion="spin"][data-wait] .about-rotor {
+  transform: rotateY(-200deg);
+}
+[data-motion="circles"][data-wait] .about-moving {
+  transform: translateX(110%);
+}
+
+/* 단계의 글. 지금 단계만 천천히 떠오르고, 지난 단계는 먼저 옅어져 두 글이 겹쳐 보이지 않는다. 다 나온 뒤에는 멈춰 있다 */
+[data-live] .about-step-text > * {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 0.35s ease-out,
+    transform 0s 0.35s;
+}
+[data-live] .about-step[data-active] .about-step-text > * {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 1s ease-out 0.25s,
+    transform 1.1s var(--about-ease) 0.25s;
+}
+[data-live] .about-step[data-active] .about-step-text > :last-child:not(:first-child) {
+  transition-delay: 0.45s;
+}
+[data-live] .about-step:not([data-active]) .about-moving {
+  transform: translateX(110%);
+}
+
+[data-wait],
+[data-wait] * {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .about-word {
+    animation: about-rise 0.9s var(--about-ease) both;
+    animation-delay: calc(var(--i) * 120ms + 300ms);
+  }
+  .about-late {
+    animation: about-rise 0.9s var(--about-ease) 1.1s both;
+  }
+  .about-meet {
+    animation: about-from-left 1s var(--about-ease) both;
+  }
+  .about-meet .about-moving {
+    animation: about-meet 1s var(--about-ease) both;
+  }
+  .about-float {
+    animation: about-float 6s ease-in-out infinite;
+  }
+  .about-pop {
+    animation: about-pop 0.4s var(--about-ease) both;
+  }
+  .about-cursor-arrow {
+    animation: about-press 0.4s ease-in-out 0.65s both;
+  }
+  .about-guess > span {
+    animation: about-guess 5.6s linear infinite both;
+    animation-delay: calc(var(--i) * 1.4s + 0.8s);
+  }
+  .about-nudge {
+    animation: about-nudge 1.8s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .about-hero-phone {
+    --stand: 1;
+  }
+  .about * {
+    transition: none !important;
+  }
+}
+
+@keyframes about-rise {
+  from { opacity: 0; transform: translateY(0.25em); }
+}
+@keyframes about-from-left {
+  from { opacity: 0; transform: translateX(-35%); }
+}
+@keyframes about-meet {
+  from { transform: translateX(150%); }
+}
+@keyframes about-float {
+  50% { transform: translateY(-8px); }
+}
+@keyframes about-pop {
+  from { opacity: 0; transform: scale(0.9); }
+}
+@keyframes about-press {
+  50% { transform: scale(0.7); }
+}
+@keyframes about-guess {
+  0% { opacity: 0; transform: translate(-50%, -20%); }
+  5%, 20% { opacity: 1; transform: translate(-50%, -50%); }
+  25%, 100% { opacity: 0; transform: translate(-50%, -80%); }
+}
+@keyframes about-nudge {
+  50% { transform: translateX(5px); }
+}
