@@ -15,6 +15,14 @@
 |---|---|---|
 | <img src="docs/4-ui/screens/app-1-pick.png" width="250" alt="제품 담기 화면. 메디힐과 토리든 세럼을 쓰던 것에 담음"> | <img src="docs/4-ui/screens/app-2-result.png" width="250" alt="비교 결과 화면. 지금 있는 것으로 충분해요, 아낄 돈 59,000원"> | <img src="docs/4-ui/screens/app-3-ingredient.png" width="250" alt="나이아신아마이드를 눌러 연 짧은 설명 창"> |
 
+### 시안에서 지금 앱으로
+
+| 시안 | 지금 앱 |
+|---|---|
+| <img src="docs/4-ui/screens/prototype-start.png" width="250" alt="시안의 첫 화면. 화장품 이름만 입력하면 성분 조합을 분석해요"> | <img src="docs/4-ui/screens/app-0-cover.png" width="250" alt="지금 앱의 첫 화면. 성분 바탕 추천 서비스, 시작하기 버튼"> |
+
+시안은 [`prototype/ingredient_service_prototype-v2.html`](prototype/ingredient_service_prototype-v2.html)을 내려받아 열면 직접 눌러 볼 수 있습니다.
+
 ## 조원과 역할
 | GitHub 아이디 | 역할 | 맡은 기능 |
 |---|---|---|
