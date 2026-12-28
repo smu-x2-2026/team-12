@@ -1,5 +1,5 @@
 // 화면이 보낸 선택을 판정하고, 화면에 보여 줄 값으로 바꾼다. 서버에서만 쓴다.
-import type { CheckRequest, CheckResult, ProductSummary, ResultCard } from "../check-types.ts";
+import type { CheckRequest, CheckResult, ProductDetail, ProductSummary, ResultCard } from "../check-types.ts";
 import { readIngredients } from "../judge/ingredients.ts";
 import { judge, type JudgedProduct, type Verdict } from "../judge/overlap.ts";
 import { recommend } from "../judge/recommend.ts";
@@ -21,7 +21,10 @@ export function getPickOptions() {
   return {
     products: data.products.map(summarize),
     goals: Object.keys(data.goalRoles),
+    maxGoals: data.goalWeights.length,
     budgets: data.budgetOptions,
+    practiceIds: data.practiceIds,
+    sample: { ...data.sample, avoidFragrance: false, budget: null } satisfies CheckRequest,
   };
 }
 
@@ -30,18 +33,25 @@ export function parseRequest(input: unknown): CheckRequest {
   const value = (input ?? {}) as Record<string, unknown>;
   const isIds = (ids: unknown): ids is string[] =>
     Array.isArray(ids) && ids.length <= 50 && ids.every((id) => typeof id === "string");
-  const { ownedIds, wantedIds, goal, avoidFragrance, budget } = value;
+  const { goalRoles, goalWeights } = loadJudgeData();
+  // 순위가 있으므로 같은 목적을 두 번 받지 않는다
+  const isGoals = (goals: unknown): goals is string[] =>
+    Array.isArray(goals) &&
+    goals.length >= 1 &&
+    goals.length <= goalWeights.length &&
+    new Set(goals).size === goals.length &&
+    goals.every((goal) => typeof goal === "string" && Object.hasOwn(goalRoles, goal));
+  const { ownedIds, wantedIds, goals, avoidFragrance, budget } = value;
   if (
     !isIds(ownedIds) ||
     !isIds(wantedIds) ||
-    typeof goal !== "string" ||
-    !Object.hasOwn(loadJudgeData().goalRoles, goal) ||
+    !isGoals(goals) ||
     typeof avoidFragrance !== "boolean" ||
     !(budget === null || (typeof budget === "number" && Number.isFinite(budget)))
   ) {
     throw new Error("선택한 내용을 읽지 못했어요");
   }
-  return { ownedIds, wantedIds, goal, avoidFragrance, budget };
+  return { ownedIds, wantedIds, goals, avoidFragrance, budget };
 }
 
 export function check(request: CheckRequest): CheckResult {
@@ -49,19 +59,14 @@ export function check(request: CheckRequest): CheckResult {
   const find = (id: string) => data.products.find((p) => p.id === id) as CatalogProduct;
   const toName = (id: string) => `${find(id).brand} ${find(id).name}`;
 
-  const toCard = (item: JudgedProduct, chooseOneWith: string[] = []): ResultCard => {
-    const product = find(item.productId);
+  const lowDoseNames = data.lowDoseRoles.map((role) => data.roleLabels[role] ?? role);
+
+  const toDetail = (id: string): ProductDetail => {
+    const product = find(id);
     const read = readIngredients(product.ingredients, data.index, data.lowContentPercent);
     const front = read.filter((i) => i.zone === "앞쪽");
     return {
       ...summarize(product),
-      verdict: item.verdict,
-      rule: item.rule,
-      reason: item.reason,
-      notes: item.notes,
-      blockedBy: item.blockedBy.map(toName),
-      chooseOneWith: chooseOneWith.map(toName),
-      comparison: item.comparison,
       ingredients: {
         front: front.map((i) => i.name),
         frontEstimated: front.some((i) => i.basis === "추정"),
@@ -81,6 +86,17 @@ export function check(request: CheckRequest): CheckResult {
     };
   };
 
+  const toCard = (item: JudgedProduct, chooseOneWith: string[] = []): ResultCard => ({
+    ...toDetail(item.productId),
+    verdict: item.verdict,
+    rule: item.rule,
+    reason: item.reason,
+    notes: item.notes,
+    blockedBy: item.blockedBy.map(toName),
+    chooseOneWith: chooseOneWith.map(toName),
+    comparison: item.comparison,
+  });
+
   if (request.wantedIds.length === 0) {
     const result = recommend(request, data);
     return {
@@ -88,7 +104,10 @@ export function check(request: CheckRequest): CheckResult {
       enough: result.conclusion === "충분해요",
       headline: result.headline,
       cards: result.items.map((item) => toCard(item, item.chooseOneWith)),
+      owned: request.ownedIds.map(toDetail),
       alreadyOwned: result.alreadyOwned,
+      lowDoseNames,
+      gaps: result.gaps,
       notCompared: result.notCompared.map((item) => toCard(item)),
       savings: null,
     };
@@ -108,7 +127,10 @@ export function check(request: CheckRequest): CheckResult {
     cards: result.items
       .toSorted((a, b) => VERDICT_ORDER.indexOf(a.verdict) - VERDICT_ORDER.indexOf(b.verdict))
       .map((item) => toCard(item)),
+    owned: request.ownedIds.map(toDetail),
     alreadyOwned: [],
+    lowDoseNames,
+    gaps: [],
     notCompared: [],
     savings: held.length > 0 ? { ...result.savings, checkedAt: checkedAt ?? null } : null,
   };

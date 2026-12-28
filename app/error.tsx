@@ -7,7 +7,7 @@ export default function ErrorPage({ reset }: { error: Error; reset: () => void }
       <button
         type="button"
         onClick={reset}
-        className="min-h-13 rounded-lg bg-emerald-800 px-5 text-lg font-bold text-white hover:bg-emerald-900"
+        className="min-h-13 rounded-lg bg-brand px-5 text-lg font-bold text-white hover:bg-brand-dark"
       >
         다시 시도
       </button>

@@ -1,21 +1,31 @@
 import Link from "next/link";
+import { AppFrame, OverlapMark } from "./ui/app-frame";
 
+/** 표지. 이름과 시작하기만 둔다. 설명과 예시는 사용법(/help)에 있다 */
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 px-5 py-10">
-      <h1 className="text-3xl leading-snug font-bold">
-        비슷한 제품을 또 사지 않게 도와드려요
-      </h1>
-      <p className="text-lg text-neutral-700">쓰던 화장품에 이미 있는 성분과 새로 더해지는 성분을 나눠서 보여 드려요.</p>
-      <Link
-        href="/pick"
-        className="flex min-h-13 items-center justify-center rounded-lg bg-emerald-800 px-5 text-lg font-bold text-white hover:bg-emerald-900"
-      >
-        시작하기
-      </Link>
-      <p className="border-t border-neutral-200 pt-6 text-sm leading-relaxed text-neutral-600">
-        수업에서 만든 비공식 서비스예요. 공개된 전성분을 바탕으로 한 참고 정보예요.
-      </p>
-    </main>
+    <AppFrame>
+      <main className="on-navy flex flex-1 flex-col bg-navy px-6 pb-6 text-white">
+        <div className="flex flex-1 flex-col justify-center py-14">
+          <OverlapMark className="mb-10 w-44" />
+          <h1 className="text-5xl leading-[1.15] font-extrabold tracking-tight">
+            성분 바탕
+            <br />
+            추천 서비스
+          </h1>
+          <p className="mt-5 text-lg leading-relaxed text-brand-line">
+            쓰던 화장품과 비교해
+            <br />
+            필요한 것만 추천해요
+          </p>
+        </div>
+        <Link href="/pick" className="flex min-h-14 items-center justify-center rounded-lg bg-white text-lg font-bold text-navy hover:bg-brand-soft">
+          시작하기
+        </Link>
+        <p className="mt-3 text-xs leading-relaxed text-line-strong">
+          수업에서 만든 비공식 서비스예요. 공개된 전성분을 바탕으로 한 참고 정보예요.
+        </p>
+      </main>
+    </AppFrame>
   );
 }

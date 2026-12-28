@@ -1,251 +1,342 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { CheckRequest, ProductSummary } from "@/lib/check-types";
-import { formatRegularPrice } from "@/lib/format";
+import { formatBudget, formatGoals } from "@/lib/format";
 import { searchProducts } from "@/lib/search";
+import { CartButton } from "../ui/cart";
+import { GoalPicker } from "../ui/goal-picker";
+import { Brand, IngredientNotice, Price, ProductName } from "../ui/product-info";
+import { AppFrame, BackLink, Badge, BarLink, BottomDock, Icon, primaryButton, secondaryButton, TopBar } from "../ui/app-frame";
+import { BrandSlider } from "./brand-slider";
 
 type ListKey = "ownedIds" | "wantedIds";
 
 type Props = {
   products: ProductSummary[];
   goals: string[];
+  maxGoals: number;
   budgets: number[];
   request: CheckRequest;
+  isSample: boolean;
+  onLeaveSample: () => void;
   onChange: (request: CheckRequest) => void;
   onSubmit: () => void;
   isPending: boolean;
   failed: boolean;
 };
 
-const LISTS: { key: ListKey; title: string; empty: string }[] = [
-  { key: "ownedIds", title: "쓰던 것", empty: "지금 쓰는 에센스나 세럼을 담아 주세요." },
-  { key: "wantedIds", title: "사려는 것", empty: "비워 두면 쓰던 제품에 없거나 적은 성분이 든 제품을 찾아요." },
+const LISTS: { key: ListKey; title: string; help: string }[] = [
+  { key: "ownedIds", title: "쓰던 것", help: "지금 쓰는 에센스나 세럼을 담아 주세요." },
+  { key: "wantedIds", title: "사려는 것", help: "살까 고민하는 제품을 담아 주세요. 비워 두면 맞는 제품을 찾아 드려요." },
 ];
 
-const choiceClass =
-  "flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-neutral-300 px-3 has-checked:border-emerald-800 has-checked:bg-emerald-50 has-checked:font-semibold";
-
 export function PickForm(props: Props) {
-  const { products, goals, budgets, request, onChange, onSubmit, isPending, failed } = props;
+  const { products, goals, maxGoals, budgets, request, isSample, onLeaveSample, onChange, onSubmit, isPending, failed } = props;
+  const [listKey, setListKey] = useState<ListKey>("ownedIds");
   const [query, setQuery] = useState("");
+  const [brand, setBrand] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
   const [askToPick, setAskToPick] = useState(false);
-  const found = searchProducts(products, query);
-  const isEmpty = request.ownedIds.length + request.wantedIds.length === 0;
+  const [askGoal, setAskGoal] = useState(false);
 
-  const toggle = (key: ListKey, id: string) => {
+  const list = LISTS.find(({ key }) => key === listKey)!;
+  const brands = [...new Set(products.map((p) => p.brand))];
+  const isEmpty = request.ownedIds.length + request.wantedIds.length === 0;
+  const found = query.trim()
+    ? searchProducts(products, query)
+    : products.filter((p) => brand === null || p.brand === brand);
+
+  const toggle = (key: ListKey, product: ProductSummary) => {
     const ids = request[key];
+    const picked = ids.includes(product.id);
+    const title = LISTS.find((l) => l.key === key)!.title;
     setAskToPick(false);
-    onChange({ ...request, [key]: ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id] });
+    // 검색어가 남아 있으면 다음 제품 이름이 뒤에 붙어 못 찾는다
+    if (!picked) setQuery("");
+    setMessage(`${title}에${picked ? "서 뺐어요" : " 담았어요"}: ${product.brand} ${product.name}`);
+    onChange({ ...request, [key]: picked ? ids.filter((id) => id !== product.id) : [...ids, product.id] });
   };
 
-  const brandButtons = (
-    <ul className="mt-3 flex flex-wrap gap-2">
-      {[...new Set(products.map((p) => p.brand))].map((brand) => (
-        <li key={brand}>
-          <button
-            type="button"
-            onClick={() => setQuery(brand)}
-            className="min-h-11 rounded-lg border border-neutral-300 px-3 hover:bg-neutral-100"
-          >
-            {brand}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
+  const submit = () => {
+    if (request.goals.length === 0) {
+      setAskGoal(true);
+      // 관리 목적이 맨 위에 있어, 아래에서 누르면 안 보일 수 있다
+      document.getElementById("goals")?.scrollIntoView({ block: "start" });
+    } else onSubmit();
+  };
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (isEmpty) setAskToPick(true);
-        else onSubmit();
-      }}
-      className="space-y-10"
-    >
-      <h1 className="text-2xl font-bold">어떤 제품을 비교할까요?</h1>
-
-      <section aria-labelledby="search-title">
-        <h2 id="search-title" className="text-lg font-bold">
-          <label htmlFor="search">제품 찾기</label>
-        </h2>
-        <input
-          id="search"
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            // 검색칸의 Enter로 결과 화면에 넘어가지 않게 한다
-            if (event.key === "Enter") event.preventDefault();
-          }}
-          placeholder="브랜드나 제품 이름"
-          autoComplete="off"
-          className="mt-2 min-h-12 w-full rounded-lg border border-neutral-400 px-4 text-base"
-        />
-        <p role="status" className="sr-only">
-          {query.trim() ? `제품 ${found.length}개를 찾았어요` : ""}
-        </p>
-
-        {!query.trim() && (
-          <>
-            <p className="mt-3 text-sm text-neutral-600">브랜드를 눌러도 찾을 수 있어요.</p>
-            {brandButtons}
-          </>
-        )}
-
-        {query.trim() && found.length === 0 && (
-          <div className="mt-3 rounded-lg bg-neutral-100 p-4">
-            <p className="font-semibold">아직 없는 제품이에요</p>
-            <p className="mt-1 text-sm text-neutral-700">
-              지금은 아래 브랜드 {new Set(products.map((p) => p.brand)).size}개만 다뤄요.
-            </p>
-            {brandButtons}
+    <AppFrame>
+      <TopBar
+        title="제품 담기"
+        left={<BackLink href="/" label="표지로" />}
+        right={
+          <div className="flex items-center gap-1">
+            {isSample && <Badge>예시</Badge>}
+            <BarLink href="/help">
+              <Icon name="help" className="size-4" />
+              사용법
+            </BarLink>
+            <CartButton products={products} request={request} isSample={isSample} onChange={onChange} />
           </div>
-        )}
-
-        {found.length > 0 && (
-          <ul className="mt-3 divide-y divide-neutral-200 border-y border-neutral-200">
-            {found.map((product) => (
-              <li key={product.id} className="py-4">
-                <ProductLine product={product} />
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  {LISTS.map(({ key, title }) => {
-                    const picked = request[key].includes(product.id);
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-pressed={picked}
-                        aria-label={`${product.brand} ${product.name}, ${title}에 담기`}
-                        onClick={() => toggle(key, product.id)}
-                        className="min-h-11 rounded-lg border border-emerald-800 px-2 font-semibold text-emerald-900 aria-pressed:bg-emerald-800 aria-pressed:text-white"
-                      >
-                        {picked ? `✓ ${title}에 담음` : `${title}에 담기`}
-                      </button>
-                    );
-                  })}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <div className="grid gap-8 sm:grid-cols-2">
-        {LISTS.map(({ key, title, empty }) => (
-          <section key={key} aria-label={title}>
-            <h2 className="text-lg font-bold">
-              {title} {request[key].length}개
-            </h2>
-            {request[key].length === 0 ? (
-              <p className="mt-2 text-neutral-600">{empty}</p>
-            ) : (
-              <ul className="mt-1 divide-y divide-neutral-200">
-                {products
-                  .filter((p) => request[key].includes(p.id))
-                  .map((product) => (
-                    <li key={product.id} className="flex items-start justify-between gap-3 py-3">
-                      <ProductLine product={product} />
-                      <button
-                        type="button"
-                        aria-label={`${product.brand} ${product.name}, ${title}에서 빼기`}
-                        onClick={() => toggle(key, product.id)}
-                        className="min-h-11 shrink-0 rounded-lg px-3 underline underline-offset-4 hover:bg-neutral-100"
-                      >
-                        빼기
-                      </button>
-                    </li>
-                  ))}
-              </ul>
-            )}
-          </section>
-        ))}
-      </div>
-
-      <fieldset>
-        <legend className="text-lg font-bold">관리 목적</legend>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {goals.map((goal) => (
-            <label key={goal} className={choiceClass}>
-              <input
-                type="radio"
-                name="goal"
-                checked={request.goal === goal}
-                onChange={() => onChange({ ...request, goal })}
-                className="accent-emerald-800"
-              />
-              {goal}
-            </label>
-          ))}
+        }
+      />
+      {isSample && (
+        <div className="mx-5 mt-3 flex items-center justify-between gap-3 rounded-xl bg-hold-soft py-1 pr-1 pl-3.5 text-sm text-hold">
+          <p>예시로 담은 제품이에요. 저장하지 않아요.</p>
+          <button type="button" onClick={onLeaveSample} className="min-h-11 shrink-0 rounded-lg px-3 font-bold underline underline-offset-4">
+            내 제품 담기
+          </button>
         </div>
-      </fieldset>
+      )}
 
-      <fieldset>
-        <legend className="text-lg font-bold">예산</legend>
-        <p className="mt-1 text-sm text-neutral-600">추천받을 때만 써요. 제품 1개의 정가 기준이에요.</p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {[...budgets, null].map((budget) => (
-            <label key={budget ?? "none"} className={choiceClass}>
-              <input
-                type="radio"
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (isEmpty) setAskToPick(true);
+          else submit();
+        }}
+        className="flex flex-1 flex-col"
+      >
+        <main className="flex-1 space-y-10 px-5 pt-6 pb-10">
+          <h1 className="sr-only">제품 담기</h1>
+
+          <Choices id="goals" title="관리 목적">
+            <GoalPicker
+              goals={goals}
+              maxGoals={maxGoals}
+              picked={request.goals}
+              onChange={(picked) => {
+                setAskGoal(false);
+                onChange({ ...request, goals: picked });
+              }}
+            />
+            <p role="status" className="w-full text-sm font-semibold text-brand-dark empty:hidden">
+              {request.goals.length > 0 && formatGoals(request.goals)}
+            </p>
+          </Choices>
+
+          <Choices title="예산">
+            {[...budgets, null].map((budget) => (
+              <Choice
+                key={budget ?? "none"}
                 name="budget"
                 checked={request.budget === budget}
-                onChange={() => onChange({ ...request, budget })}
-                className="accent-emerald-800"
+                onSelect={() => onChange({ ...request, budget })}
+              >
+                {formatBudget(budget)}
+              </Choice>
+            ))}
+          </Choices>
+
+          <section aria-labelledby="pick-title">
+            <h2 id="pick-title" className="text-lg font-extrabold">
+              어떤 제품을 비교할까요?
+            </h2>
+
+            <div role="group" aria-label="담을 곳" className="mt-2 grid grid-cols-2 border-b border-line">
+              {LISTS.map(({ key, title }) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={listKey === key}
+                  onClick={() => {
+                    setListKey(key);
+                    setMessage("");
+                  }}
+                  className="-mb-px min-h-12 border-b-2 border-transparent font-bold text-ink-sub aria-pressed:border-brand aria-pressed:text-brand-dark"
+                >
+                  {title} {request[key].length}개
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 text-sm text-ink-sub">{list.help}</p>
+
+            <div className="relative mt-3">
+              <Icon name="search" className="pointer-events-none absolute top-3.5 left-3.5 size-5 text-ink-sub" />
+              <input
+                type="search"
+                aria-label="제품 찾기"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setBrand(null);
+                  setMessage("");
+                }}
+                onKeyDown={(event) => {
+                  // 검색칸의 Enter로 결과 화면에 넘어가지 않게 한다
+                  if (event.key === "Enter") event.preventDefault();
+                }}
+                placeholder="브랜드나 제품 이름"
+                autoComplete="off"
+                className="min-h-12 w-full rounded-lg border border-brand-line bg-brand-soft pr-3 pl-11 text-base placeholder:text-ink-sub"
               />
-              {budget === null ? "제한 없음" : `${budget / 10000}만 원 이하`}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+            </div>
 
-      <label className={choiceClass}>
-        <input
-          type="checkbox"
-          checked={request.avoidFragrance}
-          onChange={(event) => onChange({ ...request, avoidFragrance: event.target.checked })}
-          className="size-4 accent-emerald-800"
-        />
-        향료가 있는 제품은 빼기
-      </label>
+            <BrandSlider
+              brands={brands}
+              picked={query.trim() ? undefined : brand}
+              onPick={(name) => {
+                setBrand(name);
+                setQuery("");
+                setMessage("");
+              }}
+            />
 
-      <div>
-        <div role="alert">
-          {askToPick && isEmpty && (
-            <p className="mb-3 rounded-lg bg-amber-50 p-4 text-amber-950">
-              아직 담은 제품이 없어요. 위에서 제품을 찾아 쓰던 것이나 사려는 것을 1개 이상 담아 주세요.
+            <p role="status" className={message ? "mt-2 rounded-lg bg-good-soft px-3 py-2 text-sm font-semibold text-good" : "sr-only"}>
+              {message || (query.trim() ? `제품 ${found.length}개를 찾았어요` : "")}
             </p>
+
+            {found.length === 0 ? (
+              <div className="mt-2 border-y border-line py-5">
+                <p className="font-bold">아직 없는 제품이에요</p>
+                <p className="mt-1 text-sm text-ink-sub">지금은 위에 있는 브랜드 {brands.length}개만 다뤄요.</p>
+              </div>
+            ) : (
+              <ul className="mt-2 max-h-96 divide-y divide-line overflow-y-auto border-y border-line">
+                {found.map((product) => (
+                  <PickRow
+                    key={product.id}
+                    product={product}
+                    title={list.title}
+                    picked={request[listKey].includes(product.id)}
+                    alsoIn={LISTS.find(({ key }) => key !== listKey && request[key].includes(product.id))?.title}
+                    onToggle={() => toggle(listKey, product)}
+                  />
+                ))}
+              </ul>
+            )}
+
+            {LISTS.filter(({ key }) => request[key].length > 0).map(({ key, title }) => (
+              <div key={key} className="mt-4">
+                <h3 className="text-sm font-bold">담은 {title}</h3>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {products
+                    .filter((p) => request[key].includes(p.id))
+                    .map((product) => (
+                      <li
+                        key={product.id}
+                        className="flex max-w-full items-center rounded-lg border border-line-strong bg-white pl-3 text-sm font-semibold"
+                      >
+                        <span className="min-w-0 truncate">
+                          {product.brand} {product.name}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`${product.brand} ${product.name}, ${title}에서 빼기`}
+                          onClick={() => toggle(key, product)}
+                          className="size-11 shrink-0 rounded-lg text-lg"
+                        >
+                          ×
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+
+          <Choices title="향료">
+            {[false, true].map((avoidFragrance) => (
+              <Choice
+                key={String(avoidFragrance)}
+                name="fragrance"
+                checked={request.avoidFragrance === avoidFragrance}
+                onSelect={() => onChange({ ...request, avoidFragrance })}
+              >
+                {avoidFragrance ? "향료 있는 제품 빼기" : "상관없어요"}
+              </Choice>
+            ))}
+          </Choices>
+        </main>
+
+        <BottomDock>
+          <div role="alert">
+            {askToPick && isEmpty && (
+              <p className="mb-3 rounded-lg bg-hold-soft p-3 text-sm text-hold">
+                아직 담은 제품이 없어요. 위 목록에서 1개 이상 담아 주세요.
+              </p>
+            )}
+            {askGoal && request.goals.length === 0 && (
+              <p className="mb-3 rounded-lg bg-hold-soft p-3 text-sm text-hold">
+                관리 목적을 1개 이상 골라 주세요. 중요한 것부터 누르면 돼요.
+              </p>
+            )}
+            {failed && (
+              <p className="mb-3 rounded-lg bg-bad-soft p-3 text-sm text-bad">
+                결과를 불러오지 못했어요. 담은 제품은 그대로 있어요.
+              </p>
+            )}
+          </div>
+          <button type="submit" disabled={isPending} className={primaryButton}>
+            {isPending ? "비교하고 있어요…" : failed ? "다시 시도" : "결과 보기"}
+          </button>
+          {isEmpty && (
+            <button type="button" disabled={isPending} onClick={submit} className={`${secondaryButton} mt-2 w-full`}>
+              제품 없이 목적으로 추천받기
+            </button>
           )}
-          {failed && (
-            <p className="mb-3 rounded-lg bg-red-50 p-4 text-red-950">
-              결과를 불러오지 못했어요. 담은 제품은 그대로 있어요.
-            </p>
-          )}
-        </div>
-        <button
-          type="submit"
-          disabled={isPending}
-          className="min-h-13 w-full rounded-lg bg-emerald-800 px-5 text-lg font-bold text-white hover:bg-emerald-900 disabled:bg-neutral-500"
-        >
-          {isPending ? "비교하고 있어요…" : failed ? "다시 시도" : "결과 보기"}
-        </button>
-      </div>
-    </form>
+        </BottomDock>
+      </form>
+    </AppFrame>
   );
 }
 
-function ProductLine({ product }: { product: ProductSummary }) {
+type RowProps = {
+  product: ProductSummary;
+  title: string;
+  picked: boolean;
+  /** 다른 칸에도 담았으면 그 칸 이름 */
+  alsoIn?: string;
+  onToggle: () => void;
+};
+
+function PickRow({ product, title, picked, alsoIn, onToggle }: RowProps) {
   return (
-    <div className="min-w-0">
-      <p className="text-sm text-neutral-600">{product.brand}</p>
-      <p className="font-semibold">{product.name}</p>
-      <p className="mt-1 text-sm text-neutral-700">
-        {formatRegularPrice(product.price, product.priceCheckedAt)} · 전성분 {product.status}
-      </p>
-      {product.status === "미확인" && (
-        <p className="mt-1 text-sm text-amber-900">전성분을 확인하지 못해 비교할 수 없어요</p>
-      )}
-    </div>
+    <li>
+      <button
+        type="button"
+        aria-pressed={picked}
+        aria-label={`${product.brand} ${product.name}, ${title}에 담기`}
+        onClick={onToggle}
+        className="flex w-full items-center justify-between gap-3 py-4 pr-2 text-left -outline-offset-2"
+      >
+        <span className="min-w-0 space-y-1">
+          <Brand product={product} />
+          <ProductName product={product} />
+          <Price product={product} />
+          <IngredientNotice product={product} />
+          {alsoIn && <span className="block text-xs font-bold text-brand-dark">{alsoIn}에도 담음</span>}
+        </span>
+        <span
+          className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-sm font-bold ${
+            picked ? "border-brand bg-brand text-white" : "border-line-strong bg-white text-ink"
+          }`}
+        >
+          {picked ? "담음" : "담기"}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function Choices({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
+  return (
+    <fieldset id={id}>
+      <legend className="text-lg font-extrabold">{title}</legend>
+      <div className="mt-2 flex flex-wrap gap-2">{children}</div>
+    </fieldset>
+  );
+}
+
+type ChoiceProps = { name: string; checked: boolean; onSelect: () => void; children: ReactNode };
+
+function Choice({ name, checked, onSelect, children }: ChoiceProps) {
+  return (
+    <label className="relative flex min-h-11 cursor-pointer items-center rounded-lg border border-line-strong bg-white px-3.5 text-sm font-semibold text-ink-sub hover:border-brand has-checked:border-brand has-checked:bg-brand has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand">
+      <input type="radio" name={name} checked={checked} onChange={onSelect} className="sr-only" />
+      {children}
+    </label>
   );
 }

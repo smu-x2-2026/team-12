@@ -1,10 +1,50 @@
 @import "tailwindcss";
 
-/* 색, 글꼴, 간격은 docs/4-ui/design-principles.md가 정해지면 맞춘다. 지금은 임시값이다. */
+/* 색 기준은 docs/4-ui/design-principles.md에 있다. 화면에서는 아래 이름만 쓴다. */
 @theme {
-  --font-sans: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --font-sans: var(--font-nanum), "Nanum Gothic", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+
+  --color-desk: #e6ebf4;
+  --color-soft: #f8fafc;
+  --color-muted: #f1f5f9;
+  --color-ink: #111827;
+  --color-ink-sub: #4b5563;
+  --color-line: #e5e7eb;
+  --color-line-strong: #cbd5e1;
+  --color-navy: #142238;
+
+  --color-brand: #2a519e;
+  --color-brand-dark: #1f3f80;
+  --color-brand-soft: #eff4fb;
+  --color-brand-line: #c0d1ec;
+
+  --color-good: #047857;
+  --color-good-soft: #ecfdf5;
+  --color-good-line: #a7f3d0;
+
+  --color-hold: #92400e;
+  --color-hold-soft: #fffbeb;
+  --color-hold-line: #fde68a;
+
+  --color-bad: #b91c1c;
+  --color-bad-soft: #fef2f2;
+}
+
+html {
+  /* 키보드로 옮겨 갈 때 위아래에 붙은 막대에 가려지지 않게 한다 */
+  scroll-padding: 5rem 0 11rem;
 }
 
 body {
   word-break: keep-all;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* 남색 바탕에서는 파란 테두리가 잘 안 보여 흰색을 쓴다. 위쪽 막대 안에서 열리는 장바구니 창은 흰 바탕이라 뺀다 */
+.on-navy :is(a, button):not(dialog *):focus-visible {
+  outline-color: white;
 }

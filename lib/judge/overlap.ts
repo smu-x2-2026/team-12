@@ -23,12 +23,19 @@ export type JudgeData = {
   lowContentPercent: number;
   overlapMinRoles: number;
   goalRoles: Record<string, string[]>;
+  /** 적은 양으로도 쓰는 역할. 전성분 어디에 있든 "있음"으로 본다 */
+  lowDoseRoles: string[];
+  /** 목적마다 이 중 하나가 앞쪽에 있으면 충분한 성분. 없는 목적은 goalRoles를 모두 채워야 한다 */
+  enoughIngredients: Record<string, string[]>;
+  /** 역할은 맞지만 그 목적에는 근거가 없어 보지 않는 성분 */
+  ignoredIngredients: Record<string, string[]>;
 };
 
 export type Selection = {
   ownedIds: string[];
   wantedIds: string[];
-  goal: string;
+  /** 고른 관리 목적. 앞에 있을수록 순위가 높다 */
+  goals: string[];
   avoidFragrance: boolean;
 };
 
@@ -48,13 +55,14 @@ export type Rule =
 /** 판단에 쓴 역할과 성분 */
 export type Evidence = { role: string; label: string; ingredients: string[] };
 
-/** 쓰던 제품에 이미 있는 것과 이 제품으로 새로 더해지는 것. 앞쪽 주요 성분만 본다 */
+/** 쓰던 제품에 이미 있는 것과 이 제품으로 새로 더해지는 것. 앞쪽 주요 성분과 소량 성분을 본다 */
 export type Comparison = {
   owned: { label: string; ingredients: string[]; inThisProduct: string[] }[];
   added: {
     label: string;
     ingredients: string[];
-    forGoal: boolean;
+    /** 고른 목적 중 이 역할과 관련된 것. 순위 순서 */
+    forGoals: string[];
     /** 쓰던 제품의 앞쪽에는 없지만 다른 곳에 같은 역할의 성분이 있을 때 */
     ownedElsewhere: "1% 이하" | "알 수 없음" | null;
   }[];
@@ -94,6 +102,8 @@ type Analyzed = {
   items: ReadIngredient[];
   /** 앞쪽에 있는 주요 역할과 그 성분 */
   frontRoles: Map<string, ReadIngredient[]>;
+  /** 앞쪽 주요 역할에, 어디에 있든 세는 소량 성분을 더한 것 */
+  roles: Map<string, ReadIngredient[]>;
   /** 성분은 있지만 어느 것이 앞쪽인지 알 단서가 하나도 없다 */
   positionUnknown: boolean;
 };
@@ -102,21 +112,34 @@ const fullName = ({ brand, name }: Product) => `${brand} ${name}`;
 const isUnread = ({ product }: Analyzed) =>
   product.ingredient_status === "미확인" || product.ingredients.length === 0;
 
-function analyze(product: Product, data: JudgeData): Analyzed {
+function analyze(product: Product, goals: string[], data: JudgeData): Analyzed {
   const items = readIngredients(product.ingredients, data.index, data.lowContentPercent);
   const frontRoles = new Map<string, ReadIngredient[]>();
+  const roles: Analyzed["roles"] = new Map();
+  const ignored = goals.flatMap((goal) => data.ignoredIngredients[goal] ?? []);
+  const add = (map: Analyzed["roles"], role: string, item: ReadIngredient) =>
+    map.set(role, [...(map.get(role) ?? []), item]);
   for (const item of items) {
-    if (item.zone !== "앞쪽" || !item.mainRole || item.role === null) continue;
-    frontRoles.set(item.role, [...(frontRoles.get(item.role) ?? []), item]);
+    if (!item.mainRole || item.role === null || ignored.includes(item.name)) continue;
+    if (item.zone === "앞쪽") add(frontRoles, item.role, item);
+    if (item.zone === "앞쪽" || data.lowDoseRoles.includes(item.role)) add(roles, item.role, item);
   }
   return {
     product,
     items,
     frontRoles,
+    roles,
     positionUnknown:
       items.length > 0 &&
       items.every((i) => i.zone === "알 수 없음" || i.zone === "따로 표시"),
   };
+}
+
+/** 보여 줄 성분 이름. 소량 성분은 종류가 많아 역할 이름 하나로 줄인다 */
+function namesOf(role: string, items: ReadIngredient[], data: JudgeData): string[] {
+  if (items.length === 0) return [];
+  if (data.lowDoseRoles.includes(role)) return [data.roleLabels[role] ?? role];
+  return [...new Set(items.map((i) => i.name))];
 }
 
 /** 보류한 제품의 정가를 더한다. 가격을 모르는 제품은 빼고 센다 */
@@ -127,15 +150,24 @@ export function sumSavings(held: Product[]): Savings {
   };
 }
 
-/** 고른 목적과 관련된 성분 중 쓰던 제품의 앞쪽에 있는 것 */
-export function findOwnedForGoal(ownedIds: string[], goal: string, data: JudgeData): string[] {
+/** 고른 목적들의 역할을 모은다. 여러 목적에 걸친 역할은 한 번만 넣는다 */
+function rolesOf(goals: string[], data: JudgeData): string[] {
+  if (goals.length === 0) throw new Error("관리 목적을 고르지 않았어요");
+  const roles = goals.flatMap((goal) => {
+    if (!Object.hasOwn(data.goalRoles, goal)) throw new Error(`모르는 관리 목적이에요: ${goal}`);
+    return data.goalRoles[goal];
+  });
+  return [...new Set(roles)];
+}
+
+/** 고른 목적과 관련된 성분 중 쓰던 제품에 있는 것(앞쪽 성분과 소량 성분) */
+export function findOwnedForGoals(ownedIds: string[], goals: string[], data: JudgeData): string[] {
   const names = data.products
     .filter((p) => ownedIds.includes(p.id))
     .flatMap((p) => {
-      const { frontRoles } = analyze(p, data);
-      return (data.goalRoles[goal] ?? []).flatMap((role) => frontRoles.get(role) ?? []);
-    })
-    .map((i) => i.name);
+      const { roles } = analyze(p, goals, data);
+      return rolesOf(goals, data).flatMap((role) => namesOf(role, roles.get(role) ?? [], data));
+    });
   return [...new Set(names)];
 }
 
@@ -148,18 +180,25 @@ function pickCheapest(products: Product[]): Product {
 }
 
 export function judge(selection: Selection, data: JudgeData): JudgeResult {
-  const goalRoles = data.goalRoles[selection.goal];
-  if (!goalRoles) throw new Error(`모르는 관리 목적이에요: ${selection.goal}`);
+  const goalRoles = rolesOf(selection.goals, data);
 
   // 데이터에 적힌 순서로 골라, 담은 순서가 결과에 영향을 주지 않게 한다
   const pick = (ids: string[]) => {
     const missing = ids.find((id) => !data.products.some((p) => p.id === id));
     if (missing !== undefined) throw new Error(`목록에 없는 제품이에요: ${missing}`);
-    return data.products.filter((p) => ids.includes(p.id)).map((p) => analyze(p, data));
+    return data.products.filter((p) => ids.includes(p.id)).map((p) => analyze(p, selection.goals, data));
   };
   const owned = pick(selection.ownedIds);
   const wanted = pick(selection.wantedIds);
-  const ownedRoles = new Set(owned.flatMap((o) => [...o.frontRoles.keys()]));
+  const ownedRoles = new Set(owned.flatMap((o) => [...o.roles.keys()]));
+  const ownedFrontRoles = new Set(owned.flatMap((o) => [...o.frontRoles.keys()]));
+
+  const isEnough = (goal: string) => {
+    const names = data.enoughIngredients[goal];
+    return names
+      ? owned.some((o) => o.items.some((i) => i.zone === "앞쪽" && names.includes(i.name)))
+      : data.goalRoles[goal].every((role) => ownedRoles.has(role));
+  };
 
   const findFragrances = (c: Analyzed) =>
     c.items.filter((i) => i.role === FRAGRANCE_ROLE).map((i) => i.name);
@@ -172,14 +211,13 @@ export function judge(selection: Selection, data: JudgeData): JudgeResult {
     .filter((c) => !findSameOwned(c))
     .map((c) => c.product);
 
-  const toNames = (list: ReadIngredient[] = []) => [...new Set(list.map((i) => i.name))];
-  const compare = ({ frontRoles }: Analyzed): Comparison => ({
+  const compare = ({ roles }: Analyzed): Comparison => ({
     owned: [...ownedRoles].map((role) => ({
       label: data.roleLabels[role] ?? role,
-      ingredients: toNames(owned.flatMap((o) => o.frontRoles.get(role) ?? [])),
-      inThisProduct: toNames(frontRoles.get(role)),
+      ingredients: namesOf(role, owned.flatMap((o) => o.roles.get(role) ?? []), data),
+      inThisProduct: namesOf(role, roles.get(role) ?? [], data),
     })),
-    added: [...frontRoles.keys()]
+    added: [...roles.keys()]
       .filter((role) => !ownedRoles.has(role))
       .map((role) => {
         const zones = owned.flatMap((o) =>
@@ -187,8 +225,8 @@ export function judge(selection: Selection, data: JudgeData): JudgeResult {
         );
         return {
           label: data.roleLabels[role] ?? role,
-          ingredients: toNames(frontRoles.get(role)),
-          forGoal: goalRoles.includes(role),
+          ingredients: namesOf(role, roles.get(role) ?? [], data),
+          forGoals: selection.goals.filter((goal) => data.goalRoles[goal].includes(role)),
           ownedElsewhere: zones.includes("알 수 없음")
             ? "알 수 없음"
             : zones.includes("1% 이하")
@@ -199,7 +237,7 @@ export function judge(selection: Selection, data: JudgeData): JudgeResult {
   });
 
   const judgeOne = (candidate: Analyzed): JudgedProduct => {
-    const { product, frontRoles } = candidate;
+    const { product, frontRoles, roles } = candidate;
     const result = (
       verdict: Verdict,
       rule: Rule,
@@ -236,28 +274,36 @@ export function judge(selection: Selection, data: JudgeData): JudgeResult {
     }
 
     const hasPartial = [candidate, ...owned].some((a) => a.product.ingredient_status === "일부 확인");
-    const support = (roles: string[], sources: Analyzed[]) => {
-      const evidence = roles.map((role) => ({
+    const support = (matchedRoles: string[], sources: Analyzed[]) => {
+      const evidence = matchedRoles.map((role) => ({
         role,
         label: data.roleLabels[role] ?? role,
-        ingredients: (frontRoles.get(role) ?? []).map((i) => i.name),
+        ingredients: namesOf(role, roles.get(role) ?? [], data),
       }));
-      const estimated = roles.some((role) =>
+      const estimated = matchedRoles.some((role) =>
         sources.some((s) => s.frontRoles.get(role)?.some((i) => i.basis === "추정")),
       );
       const notes = [
         ...(estimated ? [NOTE_ESTIMATED] : []),
         ...(hasPartial ? [NOTE_PARTIAL] : []),
       ];
-      const text = evidence.map((e) => `${e.label}(${e.ingredients.join(", ")})`).join(", ");
+      const text = evidence
+        .map((e) => (e.ingredients.join() === e.label ? e.label : `${e.label}(${e.ingredients.join(", ")})`))
+        .join(", ");
       return { evidence, notes, text };
     };
 
-    // 5. 앞쪽 주요 역할이 겹침
-    const shared = [...frontRoles.keys()].filter((role) => ownedRoles.has(role));
-    if (shared.length >= data.overlapMinRoles) {
-      const { evidence, notes, text } = support(shared, [candidate, ...owned]);
-      return result("보류", "역할 겹침", `쓰던 제품과 역할 ${shared.length}개가 겹쳐요: ${text}`, {
+    // 5. 앞쪽 주요 역할이 겹침. 소량 성분은 흔해서 겹친 개수에 넣지 않고 이유에만 적는다
+    const shared = [...roles.keys()].filter((role) => ownedRoles.has(role));
+    const sharedFront = [...frontRoles.keys()].filter((role) => ownedFrontRoles.has(role));
+    if (sharedFront.length >= data.overlapMinRoles) {
+      const { evidence, notes, text } = support(sharedFront, [candidate, ...owned]);
+      const alsoShared = shared.filter((role) => !sharedFront.includes(role));
+      const also =
+        alsoShared.length > 0
+          ? `. 둘 다 든 소량 성분: ${alsoShared.map((role) => data.roleLabels[role] ?? role).join(", ")}`
+          : "";
+      return result("보류", "역할 겹침", `쓰던 제품과 역할 ${sharedFront.length}개가 겹쳐요: ${text}${also}`, {
         evidence, notes, comparison: compare(candidate),
       });
     }
@@ -279,7 +325,7 @@ export function judge(selection: Selection, data: JudgeData): JudgeResult {
 
     // 7. 고른 목적과 관련된 역할이 새로 더해짐
     const comparison = compare(candidate);
-    const matched = goalRoles.filter((role) => frontRoles.has(role));
+    const matched = goalRoles.filter((role) => roles.has(role));
     const added = matched.filter((role) => !ownedRoles.has(role));
     if (added.length > 0) {
       const { evidence, notes, text } = support(added, [candidate]);
@@ -296,7 +342,7 @@ export function judge(selection: Selection, data: JudgeData): JudgeResult {
           : shared.length === 0
             ? "쓰던 제품과 겹치지 않고, "
             : `쓰던 제품과 역할 ${shared.length}개(${sharedLabels})만 겹치고, `;
-      return result("추천", "목적에 맞음", `${prefix}고른 목적과 관련된 성분이 앞쪽에 있어요: ${text}`, {
+      return result("추천", "목적에 맞음", `${prefix}고른 목적과 관련된 성분이 있어요: ${text}`, {
         evidence, notes, comparison,
       });
     }
@@ -320,7 +366,7 @@ export function judge(selection: Selection, data: JudgeData): JudgeResult {
   const has = (verdict: Verdict) => items.some((i) => i.verdict === verdict);
   const conclude = (): Pick<JudgeResult, "conclusion" | "headline"> => {
     if (items.length === 0) {
-      return goalRoles.every((role) => ownedRoles.has(role))
+      return selection.goals.every(isEnough)
         ? { conclusion: "충분해요", headline: ENOUGH }
         : { conclusion: "목록에서 찾기", headline: null };
     }

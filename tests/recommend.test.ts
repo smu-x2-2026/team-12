@@ -2,12 +2,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Product } from "../lib/judge/overlap.ts";
-import { recommend, type RecommendRequest } from "../lib/judge/recommend.ts";
+import { recommend, scoreByGoals, type RecommendRequest } from "../lib/judge/recommend.ts";
 import { loadJudgeData } from "../lib/server/judge-data.ts";
 
 const data = loadJudgeData();
 const request = (part: Partial<RecommendRequest>): RecommendRequest => ({
-  ownedIds: [], goal: "피지·모공", avoidFragrance: false, budget: null, ...part,
+  ownedIds: [], goals: ["피지·모공"], avoidFragrance: false, budget: null, ...part,
 });
 const run = (part: Partial<RecommendRequest>) => recommend(request(part), data);
 const ids = (r: ReturnType<typeof run>) => r.items.map((i) => i.productId);
@@ -41,10 +41,11 @@ test("추천한 제품끼리 역할이 겹치면 서로를 알린다", () => {
 });
 
 test("토리든을 쓰고 수분·보습이면 라로슈포제를 추천하지 않고, 이미 있는 성분을 알린다", () => {
-  const r = run({ ownedIds: ["TRD-BAL-50"], goal: "수분·보습" });
+  const r = run({ ownedIds: ["TRD-BAL-50"], goals: ["수분·보습"] });
   assert.deepEqual(r.items, []);
-  assert.equal(r.conclusion, "찾지 못함");
-  assert.deepEqual(r.alreadyOwned, ["판테놀"]);
+  // 수분·보습의 두 역할(판테놀, 히알루론산)이 모두 있으니 못 찾은 것이 아니라 충분한 것이다
+  assert.equal(r.conclusion, "충분해요");
+  assert.deepEqual(r.alreadyOwned.toSorted(), ["판테놀", "히알루론산"]);
 });
 
 test("어떤 조합에서도 추천은 목적과 관련된 성분을 새로 더해 준다", () => {
@@ -53,15 +54,15 @@ test("어떤 조합에서도 추천은 목적과 관련된 성분을 새로 더�
   let count = 0;
   for (const goal of Object.keys(data.goalRoles)) {
     for (const ownedIds of owned) {
-      const r = run({ ownedIds, goal });
+      const r = run({ ownedIds, goals: [goal] });
       for (const item of r.items) {
         count += 1;
-        assert.ok(item.comparison?.added.some((a) => a.forGoal), `${ownedIds} ${goal} ${item.productId}`);
+        assert.ok(item.comparison?.added.some((a) => a.forGoals.length > 0), `${ownedIds} ${goal} ${item.productId}`);
       }
       // "없는 성분"이라는 제목은 쓰던 제품 어디에도 없을 때만 쓴다
       if (r.headline === "쓰던 제품에 없는 성분을 더해 줄 제품이에요") {
         for (const item of r.items) {
-          assert.ok(item.comparison!.added.every((a) => !a.forGoal || a.ownedElsewhere === null));
+          assert.ok(item.comparison!.added.every((a) => a.forGoals.length === 0 || a.ownedElsewhere === null));
         }
       }
     }
@@ -70,7 +71,7 @@ test("어떤 조합에서도 추천은 목적과 관련된 성분을 새로 더�
 });
 
 test("목적과 관련된 역할이 같은 추천끼리는 하나만 고르라고 알린다", () => {
-  const r = run({ ownedIds: ["RLB-PINE-30"], goal: "톤·잡티" });
+  const r = run({ ownedIds: ["RLB-PINE-30"], goals: ["톤·잡티"] });
   assert.deepEqual(ids(r), ["TRD-BAL-50", "DLB-FIRST-100", "ANU-TXA-30"]);
   for (const item of r.items) assert.equal(item.chooseOneWith.length, 2);
 });
@@ -93,15 +94,15 @@ test("쓰던 제품의 위치를 모르면 추천하지 않고 비교하지 못�
 });
 
 test("쓰던 제품이 목적을 모두 채우면 추천하지 않고 충분해요라고 한다", () => {
-  const r = run({ ownedIds: ["LRP-HYALUB5-30"], goal: "진정·장벽" });
+  const r = run({ ownedIds: ["LRP-HYALUB5-30"], goals: ["진정·장벽"] });
   assert.equal(r.headline, "지금 있는 것으로 충분해요");
   assert.deepEqual(r.items, []);
 });
 
 test("향료 제외를 고르면 향료가 있는 제품은 나오지 않는다", () => {
   const LAROCHE = "LRP-HYALUB5-30";
-  assert.ok(ids(run({ goal: "진정·장벽" })).includes(LAROCHE));
-  assert.ok(!ids(run({ goal: "진정·장벽", avoidFragrance: true })).includes(LAROCHE));
+  assert.ok(ids(run({ goals: ["진정·장벽"] })).includes(LAROCHE));
+  assert.ok(!ids(run({ goals: ["진정·장벽"], avoidFragrance: true })).includes(LAROCHE));
 });
 
 test("예시 2에서 향료를 빼면 향료가 든 달바는 나오지 않는다", () => {
@@ -143,4 +144,71 @@ test("쓰던 것을 담은 순서가 달라도 결과가 같다", () => {
     run({ ownedIds: ["RLB-PINE-30", "ANU-TXA-30"] }),
     run({ ownedIds: ["ANU-TXA-30", "RLB-PINE-30"] }),
   );
+});
+
+test("순위 점수는 순위 점수와 새로 채워 주는 비율을 곱해 더한다", () => {
+  const goals = ["톤·잡티", "진정·장벽"];
+  // 톤·잡티 2개 중 1개, 진정·장벽 2개 중 1개: 3 × 1/2 + 2 × 1/2
+  assert.equal(scoreByGoals(["brightening", "barrier_panthenol"], goals, data), 2.5);
+  // 진정·장벽 2개를 모두: 2 × 2/2
+  assert.equal(scoreByGoals(["soothing_cica", "barrier_panthenol"], goals, data), 2);
+  assert.equal(scoreByGoals([], goals, data), 0);
+});
+
+test("목적의 순위를 바꾸면 맨 위 추천이 바뀐다", () => {
+  assert.equal(ids(run({ goals: ["진정·장벽", "톤·잡티"] }))[0], "LRP-HYALUB5-30");
+  assert.equal(ids(run({ goals: ["톤·잡티", "진정·장벽"] }))[0], "TRD-BAL-50");
+});
+
+test("점수가 높아도 겹치는 제품은 추천하지 않는다", () => {
+  const goals = ["톤·잡티", "수분·보습", "진정·장벽"];
+  const r = run({ ownedIds: ["TRD-BAL-50"], goals });
+  for (const id of ["MDH-MADECA-50", "DRG-HYAL-50"]) assert.ok(!ids(r).includes(id), id);
+});
+
+test("추천이 채워 주지 못한 목적과 까닭을 알린다", () => {
+  const r = run({ ownedIds: ["LRP-HYALUB5-30"], goals: ["진정·장벽", "톤·잡티"] });
+  assert.ok(r.items.length > 0);
+  assert.deepEqual(r.gaps, [
+    { goal: "진정·장벽", rank: 1, why: "이미 있음", owned: ["마데카소사이드", "판테놀"] },
+  ]);
+  const toner = example("톤", { ingredients: ["나이아신아마이드(2%)"] });
+  const [gap] = runWith([toner], { goals: ["수분·보습", "톤·잡티"] }).gaps;
+  assert.deepEqual([gap.goal, gap.why], ["수분·보습", "찾지 못함"]);
+});
+
+test("충분해요는 고른 목적이 모두 채워졌을 때만 나온다", () => {
+  const one = run({ ownedIds: ["LRP-HYALUB5-30"], goals: ["진정·장벽"] });
+  assert.equal(one.conclusion, "충분해요");
+  const two = run({ ownedIds: ["LRP-HYALUB5-30"], goals: ["진정·장벽", "톤·잡티"] });
+  assert.notEqual(two.conclusion, "충분해요");
+});
+
+test("핵심 성분이 앞쪽에 있으면 피지·모공과 톤·잡티도 충분해요라고 한다", () => {
+  for (const goal of ["피지·모공", "톤·잡티"]) {
+    const r = run({ ownedIds: ["MDH-MADECA-50"], goals: [goal] });
+    assert.equal(r.conclusion, "충분해요", goal);
+    assert.deepEqual(r.alreadyOwned, ["나이아신아마이드"], goal);
+  }
+});
+
+test("핵심 성분이 조금만 있거나 위치를 모르면 충분해요라고 하지 않는다", () => {
+  const products = [
+    example("조금", { ingredients: ["정제수", "나이아신아마이드(0.1%)"] }),
+    example("모름", { ingredients: ["정제수", "나이아신아마이드"] }),
+    example("다른성분", { ingredients: ["정제수", "글루타티온(2%)"] }),
+  ];
+  for (const { id } of products) {
+    assert.notEqual(runWith(products, { ownedIds: [id], goals: ["톤·잡티"] }).conclusion, "충분해요", id);
+  }
+});
+
+test("트라넥사믹애씨드는 톤·잡티에만 쓰고 피지·모공의 근거로 쓰지 않는다", () => {
+  const products = [example("트라넥", { ingredients: ["정제수", "트라넥사믹애씨드(3%)"] })];
+  const owned = { ownedIds: ["트라넥"] };
+  assert.equal(runWith(products, { ...owned, goals: ["톤·잡티"] }).conclusion, "충분해요");
+  assert.notEqual(runWith(products, { ...owned, goals: ["피지·모공"] }).conclusion, "충분해요");
+  assert.deepEqual(ids(runWith(products, { goals: ["피지·모공"] })), []);
+  assert.deepEqual(run({ ownedIds: ["ANU-TXA-30"], goals: ["톤·잡티"] }).alreadyOwned, ["나이아신아마이드", "트라넥사믹애씨드"]);
+  assert.deepEqual(run({ ownedIds: ["ANU-TXA-30"], goals: ["피지·모공"] }).alreadyOwned, ["나이아신아마이드"]);
 });

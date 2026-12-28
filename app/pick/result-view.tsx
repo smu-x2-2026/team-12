@@ -1,128 +1,268 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import type { CheckResult, ResultCard } from "@/lib/check-types";
-import { formatRegularPrice, formatWon } from "@/lib/format";
-import type { Comparison, Rule, Verdict } from "@/lib/judge/overlap";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import type { CheckRequest, CheckResult, ProductDetail, ProductSummary, ResultCard } from "@/lib/check-types";
+import { explain } from "@/lib/explain";
+import { formatBudget, formatGoals, formatRegularPrice, formatWon, trimRoleLabel } from "@/lib/format";
+import type { Comparison, Verdict } from "@/lib/judge/overlap";
+import type { GoalGap } from "@/lib/judge/recommend";
+import { CartButton } from "../ui/cart";
+import { Brand, IngredientNotice, Price, ProductName } from "../ui/product-info";
+import { IngredientRows } from "../ui/ingredient-rows";
+import { AppFrame, Badge, BottomDock, Icon, secondaryButton, TopBar } from "../ui/app-frame";
 
-const BADGE: Record<Verdict, string> = {
-  추천: "bg-emerald-800 text-white",
-  보류: "bg-neutral-200 text-neutral-900",
-  "비교 못 함": "bg-amber-100 text-amber-950",
-  "더 확인": "bg-amber-100 text-amber-950",
+const TAG: Record<Verdict, string> = {
+  추천: "text-brand",
+  보류: "text-hold",
+  "비교 못 함": "text-ink-sub",
+  "더 확인": "text-ink-sub",
 };
 
-/** 카드 맨 위에 보이는 한 문장 */
-const TITLE: Record<Rule, string> = {
-  "목적에 맞음": "새로 더해지는 성분이 있어요",
-  "역할 겹침": "이미 비슷한 게 있어요",
-  "이미 있는 역할": "이미 비슷한 게 있어요",
-  "쓰던 것과 같은 처방": "이미 같은 게 있어요",
-  "사려는 것끼리 같은 처방": "하나만 있으면 돼요",
-  "목적과 다름": "고른 목적과 달라요",
-  향료: "향료를 빼기로 했어요",
-  "전성분 미확인": "아직 비교할 수 없어요",
-  "위치 모름": "아직 비교할 수 없어요",
+type Props = {
+  products: ProductSummary[];
+  result: CheckResult;
+  request: CheckRequest;
+  isSample: boolean;
+  onBack: () => void;
 };
 
-type Props = { result: CheckResult; goal: string; onBack: () => void };
-
-export function ResultView({ result, goal, onBack }: Props) {
+export function ResultView({ products, result, request, isSample, onBack }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [tab, setTab] = useState<"result" | "owned">("result");
+  const [copyMessage, setCopyMessage] = useState("");
   useEffect(() => {
     // 화면이 바뀐 것을 키보드와 화면 낭독기 사용자도 알 수 있게 한다
     window.scrollTo(0, 0);
     headingRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const { cards, savings, notCompared, alreadyOwned } = result;
+  const { goals } = request;
+  const { cards, owned, savings, notCompared, gaps } = result;
   // 추천끼리 모두 비슷하면 카드마다 되풀이하지 않고 맨 위에서 한 번만 알린다
   const chooseOnlyOne =
     cards.length > 1 && cards.every((card) => card.chooseOneWith.length === cards.length - 1);
+  const copy = async () => {
+    const done = await copyText(toText(result, goals, isSample));
+    setCopyMessage(done ? "결과를 복사했어요" : "복사하지 못했어요. 화면을 캡처해 주세요.");
+  };
+
   return (
-    <div className="space-y-8">
-      <header>
-        <h1 ref={headingRef} tabIndex={-1} className="text-3xl leading-snug font-bold outline-none">
-          {result.headline}
-        </h1>
-        {savings && (
-          <div className="mt-4">
-            <p className="text-lg">
-              보류한 제품을 사지 않으면{" "}
-              <strong className="text-emerald-900">{formatWon(savings.amount)}</strong>을 아낄 수 있어요.
-            </p>
-            <p className="mt-1 text-sm text-neutral-600">
-              정가 기준{savings.checkedAt && ` · ${savings.checkedAt} 확인`}
-              {savings.unknownPriceCount > 0 &&
-                ` · 가격을 모르는 제품 ${savings.unknownPriceCount}개는 뺐어요`}
-            </p>
+    <AppFrame>
+      <TopBar
+        title="비교 결과"
+        left={
+          <button
+            type="button"
+            aria-label="담은 제품 바꾸기로 돌아가기"
+            onClick={onBack}
+            className="-ml-3 flex size-11 items-center justify-center rounded-lg hover:bg-white/10"
+          >
+            <Icon name="back" />
+          </button>
+        }
+        right={
+          <div className="flex items-center gap-1">
+            {isSample && <Badge>예시</Badge>}
+            <button
+              type="button"
+              onClick={copy}
+              className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-bold hover:bg-white/10"
+            >
+              <Icon name="copy" className="size-4" />
+              결과 복사
+            </button>
+            <CartButton products={products} request={request} isSample={isSample} />
           </div>
-        )}
-        {chooseOnlyOne && (
-          <p className="mt-4 text-lg">
-            추천한 {cards.length}개는 서로 비슷하니 <strong>하나만 고르세요.</strong>
-          </p>
-        )}
-        {result.mode === "추천" && result.enough && (
-          <p className="mt-4 text-lg">쓰던 제품의 앞쪽에 ‘{goal}’ 관련 성분이 이미 있어요.</p>
-        )}
-        {result.mode === "추천" && !result.enough && cards.length === 0 && (
-          <>
-            {alreadyOwned.length > 0 && (
-              <p className="mt-4 text-lg">
-                ‘{goal}’ 관련 성분이 쓰던 제품에 이미 있어요:{" "}
-                <strong>{alreadyOwned.join(", ")}</strong>
+        }
+      />
+      <p role="status" className={copyMessage ? "mx-5 my-3 rounded-lg bg-good-soft px-3 py-2 text-sm font-semibold text-good" : "sr-only"}>
+        {copyMessage}
+      </p>
+
+      <main className="flex-1 px-5 pb-8">
+        <section className={`-mx-5 px-5 pt-6 pb-1 ${result.enough ? "bg-good-soft" : "bg-brand-soft"}`}>
+          <h1 ref={headingRef} tabIndex={-1} className="text-3xl leading-snug font-extrabold tracking-tight outline-none">
+            {result.headline}
+          </h1>
+          <div className="mt-2 space-y-2 text-ink-sub empty:hidden">
+            {savings && (
+              <p>
+                보류한 제품을 사지 않으면 <strong className="text-good">{formatWon(savings.amount)}</strong>을 아낄 수 있어요.
               </p>
             )}
-            <p className="mt-4">관리 목적이나 예산을 바꿔 다시 찾아볼 수 있어요.</p>
-          </>
+            {chooseOnlyOne && (
+              <p>
+                추천한 {cards.length}개는 서로 비슷하니 <strong className="text-ink">하나만 고르세요.</strong>
+              </p>
+            )}
+            {result.mode === "추천" && result.enough && (
+              <p>
+                {goals.length === 1
+                  ? `‘${goals[0]}’ 관련 성분이 쓰던 제품에 이미 있어요: `
+                  : `고른 목적 ${goals.length}개와 관련된 성분이 모두 쓰던 제품에 이미 있어요: `}
+                <strong className="text-ink">{result.alreadyOwned.join(", ")}</strong>
+              </p>
+            )}
+            {gaps
+              // 목적이 하나인데 못 찾은 것은 제목에서 이미 알렸다
+              .filter((gap) => goals.length > 1 || gap.why === "이미 있음")
+              .map((gap) => (
+                <GapLine key={gap.goal} gap={gap} showRank={goals.length > 1} />
+              ))}
+            {result.mode === "추천" && !result.enough && cards.length === 0 && (
+              <p>관리 목적이나 예산을 바꿔 다시 찾아볼 수 있어요.</p>
+            )}
+          </div>
+          <Summary result={result} request={request} />
+        </section>
+
+        {owned.length > 0 && (
+          <div role="group" aria-label="볼 내용" className="mt-3 grid grid-cols-2 border-b border-line">
+            {(["result", "owned"] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={tab === key}
+                onClick={() => setTab(key)}
+                className="-mb-px min-h-11 border-b-2 border-transparent text-sm font-bold text-ink-sub aria-pressed:border-brand aria-pressed:text-brand-dark"
+              >
+                {key === "result" ? "추천·보류 결과" : `쓰던 제품 성분 ${owned.length}개`}
+              </button>
+            ))}
+          </div>
         )}
-      </header>
 
-      {cards.some((card) => card.comparison) && (
-        <p className="text-sm text-neutral-700">전성분의 앞쪽에 적힌 주요 성분끼리 비교했어요.</p>
-      )}
-
-      {cards.length > 0 && (
-        <ul className="divide-y divide-neutral-300 border-y border-neutral-300">
-          {cards.map((card) => (
-            <Card key={card.id} card={card} goal={goal} showChooseOne={!chooseOnlyOne} />
-          ))}
-        </ul>
-      )}
-
-      {notCompared.length > 0 && (
-        // 추천이 없으면 왜 없는지 바로 보이게 펼쳐 둔다
-        <details open={cards.length === 0} className="rounded-lg bg-neutral-100 px-4">
-          <summary className="min-h-11 cursor-pointer py-3 font-semibold">
-            비교하지 못해 뺀 제품 {notCompared.length}개
-          </summary>
-          <ul className="space-y-3 pb-4">
-            {notCompared.map((card) => (
-              <li key={card.id}>
-                <p className="font-semibold">
-                  {card.brand} {card.name}
-                </p>
-                <p className="text-sm text-neutral-700">{card.reason}</p>
-                <BlockedBy card={card} />
+        {tab === "owned" ? (
+          <ul className="divide-y divide-line">
+            {owned.map((product) => (
+              <li key={product.id} className="py-6">
+                <ProductHead product={product} tag="쓰던 것" tagClass="text-ink-sub" />
+                <Ingredients product={product} />
               </li>
             ))}
           </ul>
-        </details>
+        ) : (
+          <>
+            {cards.some((card) => card.comparison) && (
+              <p className="mt-4 text-sm text-ink-sub">
+                전성분의 앞쪽에 적힌 주요 성분끼리 비교했어요. {result.lowDoseNames.join(", ")}은 적은 양으로도 쓰는 성분이라
+                어디에 적혀 있든 비교했어요.
+              </p>
+            )}
+            {cards.length > 0 && (
+              <ul className="divide-y divide-line">
+                {cards.map((card) => (
+                  <Card key={card.id} card={card} goals={goals} hasOwned={owned.length > 0} showChooseOne={!chooseOnlyOne} />
+                ))}
+              </ul>
+            )}
+            {notCompared.length > 0 && (
+              // 추천이 없으면 왜 없는지 바로 보이게 펼쳐 둔다
+              <details open={cards.length === 0} className="border-t border-line pt-2">
+                <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">
+                  비교하지 못해 뺀 제품 {notCompared.length}개
+                </summary>
+                <ul className="space-y-3 pb-4">
+                  {notCompared.map((card) => (
+                    <li key={card.id}>
+                      <p className="font-semibold">
+                        {card.brand} {card.name}
+                      </p>
+                      <p className="text-sm text-ink-sub">{card.reason}</p>
+                      <BlockedBy card={card} />
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
+        )}
+        <section className="mt-6 border-t border-line pt-5">
+          <h2 className="font-bold">결과가 잘 이해되지 않나요?</h2>
+          <Link href="/help" className={`${secondaryButton} mt-2`}>
+            사용법 보기
+          </Link>
+        </section>
+      </main>
+
+      <BottomDock>
+        <button type="button" onClick={onBack} className={`${secondaryButton} w-full`}>
+          담은 제품 바꾸기
+        </button>
+        <p className="mt-2 text-xs leading-relaxed text-ink-sub">
+          공개된 전성분을 비교한 참고 정보이고, 제품의 효과를 뜻하지 않아요. 피부에 이상 반응이 이어지면 사용을 멈추고
+          피부과에서 상담하세요.
+        </p>
+      </BottomDock>
+    </AppFrame>
+  );
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // 새 복사 기능을 막아 둔 브라우저에서는 예전 방법으로 복사한다
+    const focused = document.activeElement;
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.className = "fixed top-0 opacity-0";
+    document.body.append(area);
+    area.select();
+    const done = document.execCommand("copy");
+    area.remove();
+    if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+    return done;
+  }
+}
+
+/** 복사해서 붙여 넣을 글 */
+function toText(result: CheckResult, goals: string[], isSample: boolean): string {
+  const { savings } = result;
+  return [
+    `[성분 바탕 추천 서비스${isSample ? " · 예시" : ""}]`,
+    result.headline,
+    `관리 목적: ${formatGoals(goals)}`,
+    ...result.cards.map((card) => `- ${card.verdict}: ${card.brand} ${card.name} (${formatWon(card.price)}) ${card.reason}`),
+    ...(savings ? [`아낄 수 있는 금액: ${formatWon(savings.amount)} (정가 기준)`] : []),
+    "공개된 전성분을 비교한 참고 정보예요.",
+  ].join("\n");
+}
+
+/** 맨 위 요약. "더 살 것: 충분해요"처럼 항목을 먼저, 답을 나중에 쓴다 */
+function Summary({ result, request }: { result: CheckResult; request: CheckRequest }) {
+  const { savings, cards, enough, mode } = result;
+  const count = (verdict: Verdict) => cards.filter((card) => card.verdict === verdict).length;
+  const held = count("보류");
+  const rows = [
+    enough
+      ? { label: "더 살 것", value: "충분해요", color: "text-good" }
+      : {
+          label: "비교 결과",
+          value: `추천 ${count("추천")}개${held > 0 ? `, 보류 ${held}개` : ""}`,
+          color: "text-brand-dark",
+        },
+    { label: "관리 목적", value: request.goals.length === 1 ? request.goals[0] : request.goals.map((goal, i) => `${i + 1}순위 ${goal}`).join("\n"), color: "text-ink" },
+    ...(mode === "추천" ? [{ label: "예산", value: formatBudget(request.budget), color: "text-ink" }] : []),
+    ...(savings ? [{ label: "아낄 돈(정가 기준)", value: formatWon(savings.amount), color: "text-good" }] : []),
+  ];
+  return (
+    <div className="mt-5 border-t border-navy/15 py-3">
+      <dl>
+        {rows.map(({ label, value, color }) => (
+          <div key={label} className="flex items-baseline justify-between gap-4 py-1.5">
+            <dt className="shrink-0 text-ink-sub">{label}</dt>
+            <dd className={`text-right font-extrabold whitespace-pre-line ${color}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {savings && savings.unknownPriceCount > 0 && (
+        <p className="mt-1 text-right text-xs text-ink-sub">
+          가격을 모르는 제품 {savings.unknownPriceCount}개는 뺐어요
+        </p>
       )}
-
-      <button
-        type="button"
-        onClick={onBack}
-        className="min-h-13 w-full rounded-lg border border-emerald-800 px-5 text-lg font-bold text-emerald-900 hover:bg-emerald-50"
-      >
-        담은 제품 바꾸기
-      </button>
-
-      <p className="text-sm leading-relaxed text-neutral-600">
-        공개된 전성분을 비교한 참고 정보이고, 제품의 효과를 뜻하지 않아요. 피부에 이상 반응이 이어지면 사용을 멈추고 피부과에서
-        상담하세요.
-      </p>
     </div>
   );
 }
@@ -131,44 +271,67 @@ export function ResultView({ result, goal, onBack }: Props) {
 function BlockedBy({ card }: { card: ResultCard }) {
   const others = card.blockedBy.filter((name) => name !== `${card.brand} ${card.name}`);
   if (others.length === 0) return null;
-  return <p className="mt-1 text-sm text-neutral-700">확인이 필요한 쓰던 제품: {others.join(", ")}</p>;
+  return <p className="mt-1 text-sm text-ink-sub">확인이 필요한 쓰던 제품: {others.join(", ")}</p>;
+}
+
+/** 추천한 제품이 채워 주지 못한 목적을 알린다 */
+function GapLine({ gap, showRank }: { gap: GoalGap; showRank: boolean }) {
+  const name = `${showRank ? `${gap.rank}순위 ` : ""}‘${gap.goal}’`;
+  if (gap.why === "이미 있음") {
+    return (
+      <p>
+        {name} 관련 성분이 쓰던 제품에 이미 있어요: <strong className="text-ink">{gap.owned.join(", ")}</strong>
+      </p>
+    );
+  }
+  return (
+    <p>
+      {gap.why === "찾지 못함"
+        ? `${name}에 맞는 제품은 찾지 못했어요.`
+        : `${name} 관련 제품은 순위에서 밀려 보이지 않아요. 순위를 바꾸면 볼 수 있어요.`}
+    </p>
+  );
 }
 
 /** 이미 있는 성분과 새로 더해지는 성분을 나란히 보여 준다 */
-function CompareTable({ comparison, goal }: { comparison: Comparison; goal: string }) {
+function CompareTable({ comparison, hasOwned }: { comparison: Comparison; hasOwned: boolean }) {
   const { owned, added } = comparison;
   return (
-    <div className="mt-4 grid grid-cols-2 gap-2">
-      <section className="rounded-lg bg-neutral-100 p-3">
-        <h3 className="text-sm font-bold">쓰던 제품에 이미 있어요</h3>
-        {owned.length === 0 && <p className="mt-2 text-neutral-600">없음</p>}
+    <div className={`mt-5 grid gap-5 ${hasOwned ? "grid-cols-2" : ""}`}>
+      {hasOwned && (
+        <section>
+          <h3 className="border-b-2 border-line-strong pb-2 text-sm font-bold">이미 있어요</h3>
+          {owned.length === 0 && <p className="mt-2 text-sm text-ink-sub">없음</p>}
+          <ul className="mt-2 space-y-3">
+            {owned.map(({ label, ingredients, inThisProduct }) => (
+              <li key={label}>
+                <p className="font-semibold wrap-anywhere">{ingredients.join(", ")}</p>
+                <p className="text-sm text-ink-sub empty:hidden">{trimRoleLabel(label, ingredients)}</p>
+                {inThisProduct.length > 0 && (
+                  <p className="mt-1 text-sm text-hold wrap-anywhere">
+                    {inThisProduct.every((name) => ingredients.includes(name))
+                      ? "이 제품에도 있어요"
+                      : `이 제품에도 비슷한 성분이 있어요: ${inThisProduct.join(", ")}`}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section>
+        <h3 className="border-b-2 border-brand pb-2 text-sm font-bold text-brand-dark">{hasOwned ? "새로 더해져요" : "이 제품의 주요 성분"}</h3>
+        {added.length === 0 && <p className="mt-2 text-sm text-ink-sub">없음</p>}
         <ul className="mt-2 space-y-3">
-          {owned.map(({ label, ingredients, inThisProduct }) => (
+          {added.map(({ label, ingredients, forGoals, ownedElsewhere }) => (
             <li key={label}>
               <p className="font-semibold wrap-anywhere">{ingredients.join(", ")}</p>
-              <p className="text-sm text-neutral-600">{label}</p>
-              {inThisProduct.length > 0 && (
-                <p className="mt-1 text-sm text-amber-900 wrap-anywhere">
-                  {inThisProduct.every((name) => ingredients.includes(name))
-                    ? "이 제품에도 있어요"
-                    : `이 제품에도 비슷한 성분이 있어요: ${inThisProduct.join(", ")}`}
-                </p>
+              <p className="text-sm text-ink-sub empty:hidden">{trimRoleLabel(label, ingredients)}</p>
+              {forGoals.length > 0 && (
+                <p className="mt-1 text-sm font-bold text-brand-dark">✓ {forGoals.join(", ")} 관련</p>
               )}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="rounded-lg bg-emerald-50 p-3">
-        <h3 className="text-sm font-bold">이 제품으로 새로 더해져요</h3>
-        {added.length === 0 && <p className="mt-2 text-neutral-600">없음</p>}
-        <ul className="mt-2 space-y-3">
-          {added.map(({ label, ingredients, forGoal, ownedElsewhere }) => (
-            <li key={label}>
-              <p className="font-semibold wrap-anywhere">{ingredients.join(", ")}</p>
-              <p className="text-sm text-neutral-600">{label}</p>
-              {forGoal && <p className="mt-1 text-sm font-bold text-emerald-900">✓ {goal} 관련</p>}
               {ownedElsewhere && (
-                <p className="mt-1 text-sm text-neutral-700">
+                <p className="mt-1 text-sm text-ink-sub">
                   {ownedElsewhere === "1% 이하"
                     ? "비슷한 성분이 쓰던 제품에도 조금 있어요(1% 이하로 보임)"
                     : "비슷한 성분이 쓰던 제품에도 있지만 얼마나인지 몰라요"}
@@ -182,75 +345,156 @@ function CompareTable({ comparison, goal }: { comparison: Comparison; goal: stri
   );
 }
 
-type CardProps = { card: ResultCard; goal: string; showChooseOne: boolean };
+function ProductHead({ product, tag, tagClass }: { product: ProductDetail; tag: string; tagClass: string }) {
+  return (
+    <>
+      <p className={`text-lg font-extrabold ${tagClass}`}>{tag}</p>
+      <h2 className="mt-3 space-y-1">
+        <Brand product={product} />
+        <ProductName product={product} />
+      </h2>
+      <div className="mt-1 space-y-1">
+        <Price product={product} />
+        <IngredientNotice product={product} />
+      </div>
+    </>
+  );
+}
 
-function Card({ card, goal, showChooseOne }: CardProps) {
-  const { front, frontEstimated, low, separate, unknownCount, notInDictionaryCount } = card.ingredients;
+/** 대충 봐도 알 수 있게, 이유가 되는 성분을 제품 이름 바로 밑에 크게 보여 준다 */
+function Why({ card, goals, hasOwned }: { card: ResultCard; goals: string[]; hasOwned: boolean }) {
+  const { title, ingredients, byGoal, text } = explain(card, goals, hasOwned);
+  if (ingredients.length === 0) {
+    return (
+      <div className="mt-3">
+        <p className="text-lg font-extrabold">{title}</p>
+        <p className="mt-1 text-sm">{text}</p>
+      </div>
+    );
+  }
+  const row =
+    card.verdict === "추천"
+      ? ({ label: hasOwned ? "새로 더해짐" : "들어 있음", tone: "new" } as const)
+      : ({ label: "이미 있음", tone: "have" } as const);
+  return (
+    <div className="mt-3">
+      <p className="text-sm font-bold">{title}</p>
+      {byGoal.length > 0 ? (
+        <ul className="mt-1.5 space-y-2">
+          {byGoal.map(({ rank, goal, ingredients: names }) => (
+            <li key={goal}>
+              <p className="mb-1 text-sm text-ink-sub">
+                {rank}순위 {goal}
+              </p>
+              <IngredientRows names={names} {...row} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="mt-1.5">
+          <IngredientRows names={ingredients} {...row} />
+        </div>
+      )}
+      <p className="mt-2">{text}</p>
+    </div>
+  );
+}
+
+type CardProps = { card: ResultCard; goals: string[]; hasOwned: boolean; showChooseOne: boolean };
+
+function Card({ card, goals, hasOwned, showChooseOne }: CardProps) {
   return (
     <li className="py-6">
-      <span className={`inline-block rounded px-2 py-1 text-sm font-bold ${BADGE[card.verdict]}`}>
-        {card.verdict}
-      </span>
-      <h2 className="mt-2 text-lg font-bold">
-        <span className="block text-sm font-normal text-neutral-600">{card.brand}</span>
-        {card.name}
-      </h2>
-      <p className="mt-2 text-lg font-semibold">{TITLE[card.rule]}</p>
-      {card.comparison ? (
-        <CompareTable comparison={card.comparison} goal={goal} />
-      ) : (
-        card.reason !== TITLE[card.rule] && <p className="mt-1">{card.reason}</p>
-      )}
+      <ProductHead product={card} tag={card.verdict} tagClass={TAG[card.verdict]} />
+      <Why card={card} goals={goals} hasOwned={hasOwned} />
       <BlockedBy card={card} />
+      {card.comparison && <CompareTable comparison={card.comparison} hasOwned={hasOwned} />}
       {showChooseOne && card.chooseOneWith.length > 0 && (
-        <p className="mt-2 font-semibold">
+        <p className="mt-2 text-sm font-semibold">
           ‘{card.chooseOneWith.join("’, ‘")}’ 제품과 역할이 겹치니 하나만 고르세요.
         </p>
       )}
       {card.notes.map((note) => (
-        <p key={note} className="mt-1 text-sm text-neutral-700">
+        <p key={note} className="mt-2 text-sm text-ink-sub">
           {note}
         </p>
       ))}
-      <p className="mt-2 text-sm text-neutral-700">
-        {formatRegularPrice(card.price, card.priceCheckedAt)} · 전성분 {card.status}
-      </p>
-
       {card.status !== "미확인" && (
-        <details className="mt-3">
-          <summary className="min-h-11 cursor-pointer py-2 font-semibold underline underline-offset-4">
-            근거 보기
-          </summary>
-          <dl className="space-y-3 rounded-lg bg-neutral-100 p-4 text-sm leading-relaxed">
-            <Row title="판단한 이유">{card.reason}</Row>
-            {front.length > 0 && (
-              <Row title={frontEstimated ? "앞쪽 성분(적힌 순서로 추정)" : "앞쪽 성분"}>{front.join(", ")}</Row>
-            )}
-            {low.length > 0 && <Row title="1% 이하로 보이는 성분">{low.join(", ")}</Row>}
-            {separate.length > 0 && <Row title="향료와 착색제">{separate.join(", ")}</Row>}
-            {unknownCount > 0 && <Row title="위치를 알 수 없는 성분">{unknownCount}개</Row>}
-            {notInDictionaryCount > 0 && (
-              <Row title="확인 필요">
-                우리 사전에 없는 성분 {notInDictionaryCount}개는 비교하지 않았어요.
-              </Row>
-            )}
-            {card.source && (
-              <Row title="전성분 출처">
-                <a
-                  href={card.source.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline underline-offset-4"
-                >
-                  {card.source.type} 페이지(새 창)
-                </a>{" "}
-                · {card.source.checkedAt} 확인 · 포장과는 아직 대조하지 않았어요
-              </Row>
-            )}
-          </dl>
+        <details className="mt-2">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-brand-dark">근거 보기</summary>
+          <Ingredients product={card} reason={card.reason} />
         </details>
       )}
     </li>
+  );
+}
+
+function Ingredients({ product, reason }: { product: ProductDetail; reason?: string }) {
+  const { front, frontEstimated, low, separate, unknownCount, notInDictionaryCount } = product.ingredients;
+  // 모른다는 안내는 제품 이름 밑에 이미 있다
+  if (product.status === "미확인") return null;
+  return (
+    <dl className="mt-3 space-y-3 text-sm leading-relaxed">
+      {reason && <Row title="판단한 이유">{reason}</Row>}
+      {front.length > 0 && (
+        <Row title={frontEstimated ? "많이 든 성분(적힌 순서로 추정)" : "많이 든 성분"}>{front.join(", ")}</Row>
+      )}
+      {separate.length > 0 && <Row title="향료와 착색제">{separate.join(", ")}</Row>}
+      {low.length + unknownCount + notInDictionaryCount > 0 && (
+        <OtherIngredients low={low} unknownCount={unknownCount} notInDictionaryCount={notInDictionaryCount} />
+      )}
+      <Row title="가격">{formatRegularPrice(product.price, product.priceCheckedAt)}</Row>
+      {product.source && (
+        <Row title="전성분 출처">
+          <a
+            href={product.source.url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-brand-dark underline underline-offset-4"
+          >
+            {product.source.type} 페이지(새 창)
+          </a>{" "}
+          · {product.source.checkedAt} 확인 · 포장과는 아직 대조하지 않았어요
+        </Row>
+      )}
+    </dl>
+  );
+}
+
+type OtherProps = Pick<ProductDetail["ingredients"], "low" | "unknownCount" | "notInDictionaryCount">;
+
+/** 이름이 길게 이어져 읽기 어려운 성분은 접어 두고, 확대하기를 눌러야 보여 준다 */
+function OtherIngredients({ low, unknownCount, notInDictionaryCount }: OtherProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <dt className="flex items-center justify-between gap-3 font-semibold">
+        기타 성분{low.length > 0 && ` ${low.length}개`}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={open ? "기타 성분 접기" : "기타 성분 확대하기"}
+          onClick={() => setOpen(!open)}
+          className="min-h-11 shrink-0 rounded-lg border border-line-strong bg-white px-3.5 font-bold text-brand-dark hover:border-brand"
+        >
+          {open ? "접기" : "확대하기"}
+        </button>
+      </dt>
+      {open && (
+        <dd className="mt-2 space-y-2 wrap-anywhere">
+          {low.length > 0 && (
+            <>
+              <p className="text-ink-sub">1% 이하로 조금 든 것으로 보이는 성분이에요.</p>
+              <p>{low.join(", ")}</p>
+            </>
+          )}
+          {unknownCount > 0 && <p className="text-ink-sub">얼마나 들었는지 모르는 성분이 {unknownCount}개 있어요.</p>}
+          {notInDictionaryCount > 0 && (
+            <p className="text-ink-sub">우리 사전에 없는 성분 {notInDictionaryCount}개는 비교하지 않았어요.</p>
+          )}
+        </dd>
+      )}
+    </div>
   );
 }
 

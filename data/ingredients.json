@@ -1,7 +1,7 @@
 {
   "guide": {
     "updated_at": "2026-12-28",
-    "origin": "docs/2-prd/ingredient_service_prototype-v2.html의 성분 사전과 다른 표기를 옮겼다.",
+    "origin": "prototype/ingredient_service_prototype-v2.html의 성분 사전과 다른 표기를 옮겼다.",
     "source_status": "미확인",
     "source_note": "역할, 다른 표기, 사용 한도가 어떤 출처에서 나왔는지 아직 확인하지 않았다. 쉬운 설명은 확인한 뒤에 넣는다.",
     "aliases": "같은 성분의 다른 표기. 띄어쓰기와 영문 대소문자 차이는 코드가 맞추므로 적지 않는다.",
@@ -52,6 +52,9 @@
     {"name":"나이아신아마이드","aliases":["니코틴아마이드","비타민B3"],"role":"brightening","main_role":true,"limit_percent":null},
     {"name":"글루타티온","aliases":[],"role":"brightening","main_role":true,"limit_percent":null},
     {"name":"아세틸글루코사민","aliases":[],"role":"brightening","main_role":true,"limit_percent":null},
+    {"name":"트라넥사믹애씨드","aliases":[],"role":"brightening","main_role":true,"limit_percent":null},
+    {"name":"알부틴","aliases":[],"role":"brightening","main_role":true,"limit_percent":null},
+    {"name":"알파-알부틴","aliases":[],"role":"brightening","main_role":true,"limit_percent":null},
     {"name":"판테놀","aliases":["비타민B5","디판테놀","D-판테놀"],"role":"barrier_panthenol","main_role":true,"limit_percent":null},
     {"name":"칼슘판토테네이트","aliases":[],"role":"barrier_panthenol","main_role":true,"limit_percent":null},
     {"name":"병풀추출물","aliases":["병풀"],"role":"soothing_cica","main_role":true,"limit_percent":null},
@@ -78,6 +81,7 @@
     {"name":"레티놀","aliases":[],"role":"retinoid","main_role":true,"limit_percent":null},
     {"name":"레티날","aliases":[],"role":"retinoid","main_role":true,"limit_percent":null},
     {"name":"아스코빅애씨드","aliases":["비타민C"],"role":"vitamin_c","main_role":true,"limit_percent":null},
+    {"name":"3-O-에틸아스코빅애씨드","aliases":[],"role":"vitamin_c","main_role":true,"limit_percent":null},
     {"name":"팔미토일다이펩타이드-7","aliases":[],"role":"peptide","main_role":true,"limit_percent":null},
     {"name":"다이펩타이드-2","aliases":[],"role":"peptide","main_role":true,"limit_percent":null},
     {"name":"징크피씨에이","aliases":[],"role":"sebum_control","main_role":true,"limit_percent":null},
