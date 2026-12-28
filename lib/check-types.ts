@@ -12,6 +12,15 @@ export type ProductSummary = {
   status: Product["ingredient_status"];
 };
 
+/** 성분을 누르면 나오는 짧은 설명 */
+export type IngredientInfo = {
+  /** 이 성분을 쓰는 피부 고민 */
+  goodFor: string[];
+  summary: string;
+  evidence: string;
+  sources: string[];
+};
+
 export type CheckRequest = {
   ownedIds: string[];
   wantedIds: string[];

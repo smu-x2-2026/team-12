@@ -6,6 +6,7 @@ import { formatBudget, formatGoals } from "@/lib/format";
 import { searchProducts } from "@/lib/search";
 import { CartButton } from "../ui/cart";
 import { GoalPicker } from "../ui/goal-picker";
+import { ChoiceArt, GoalArt, HelpTip, Key, PickArt } from "../ui/guide";
 import { Brand, IngredientNotice, Price, ProductName } from "../ui/product-info";
 import { AppFrame, BackLink, Badge, BarLink, BottomDock, Icon, primaryButton, secondaryButton, TopBar } from "../ui/app-frame";
 import { BrandSlider } from "./brand-slider";
@@ -26,9 +27,9 @@ type Props = {
   failed: boolean;
 };
 
-const LISTS: { key: ListKey; title: string; help: string }[] = [
+const LISTS: { key: ListKey; title: "쓰던 것" | "사려는 것"; help: string }[] = [
   { key: "ownedIds", title: "쓰던 것", help: "지금 쓰는 에센스나 세럼을 담아 주세요." },
-  { key: "wantedIds", title: "사려는 것", help: "살까 고민하는 제품을 담아 주세요. 비워 두면 맞는 제품을 찾아 드려요." },
+  { key: "wantedIds", title: "사려는 것", help: "살까 고민하는 제품을 담아 주세요." },
 ];
 
 export function PickForm(props: Props) {
@@ -42,6 +43,8 @@ export function PickForm(props: Props) {
 
   const list = LISTS.find(({ key }) => key === listKey)!;
   const brands = [...new Set(products.map((p) => p.brand))];
+  // 도움말 그림에 예로 보여 줄 제품. 지금 보고 있는 칸에 아직 없는 것이 좋다
+  const helpProduct = products.find((p) => !request[listKey].includes(p.id)) ?? products[0];
   const isEmpty = request.ownedIds.length + request.wantedIds.length === 0;
   const found = query.trim()
     ? searchProducts(products, query)
@@ -102,7 +105,18 @@ export function PickForm(props: Props) {
         <main className="flex-1 space-y-10 px-5 pt-6 pb-10">
           <h1 className="sr-only">제품 담기</h1>
 
-          <Choices id="goals" title="관리 목적">
+          <Choices
+            id="goals"
+            title="관리 목적"
+            help={
+              <HelpTip topic="관리 목적" art={<GoalArt goals={goals} />}>
+                <p>
+                  <Key>가장 신경 쓰이는 것</Key>부터 눌러요. 먼저 누른 것이 1순위예요.
+                </p>
+                <p>{maxGoals}개까지 고를 수 있고, 다시 누르면 빠져요.</p>
+              </HelpTip>
+            }
+          >
             <GoalPicker
               goals={goals}
               maxGoals={maxGoals}
@@ -117,7 +131,16 @@ export function PickForm(props: Props) {
             </p>
           </Choices>
 
-          <Choices title="예산">
+          <Choices
+            title="예산"
+            help={
+              <HelpTip topic="예산" art={<ChoiceArt options={[...budgets, null].map(formatBudget)} picked={1} />}>
+                <p>
+                  <Key>제품 1개</Key>에 쓸 수 있는 돈이에요. 추천받을 때만 써요.
+                </p>
+              </HelpTip>
+            }
+          >
             {[...budgets, null].map((budget) => (
               <Choice
                 key={budget ?? "none"}
@@ -131,11 +154,23 @@ export function PickForm(props: Props) {
           </Choices>
 
           <section aria-labelledby="pick-title">
-            <h2 id="pick-title" className="text-lg font-extrabold">
-              어떤 제품을 비교할까요?
-            </h2>
+            <div className="flex items-center gap-1">
+              <h2 id="pick-title" className="text-lg font-extrabold">
+                어떤 제품을 비교할까요?
+              </h2>
+              <HelpTip topic={`${list.title} 담기`} art={<PickArt product={helpProduct} list={list.title} />}>
+                <p>
+                  <Key>브랜드 이름만</Key> 적어도 찾을 수 있어요. 찾으면 <Key>담기</Key>를 눌러요.
+                </p>
+                <p>
+                  {listKey === "ownedIds"
+                    ? "쓰는 제품을 모두 담을수록 더 잘 찾아요."
+                    : "살 것을 못 정했으면 비워 두세요. 맞는 제품을 찾아 드려요."}
+                </p>
+              </HelpTip>
+            </div>
 
-            <div role="group" aria-label="담을 곳" className="mt-2 grid grid-cols-2 border-b border-line">
+            <div role="group" aria-label="담을 곳" className="grid grid-cols-2 border-b border-line">
               {LISTS.map(({ key, title }) => (
                 <button
                   key={key}
@@ -237,7 +272,16 @@ export function PickForm(props: Props) {
             ))}
           </section>
 
-          <Choices title="향료">
+          <Choices
+            title="향료"
+            help={
+              <HelpTip topic="향료" art={<ChoiceArt options={["상관없어요", "향료 있는 제품 빼기"]} picked={1} />}>
+                <p>
+                  향이 싫다면 <Key>빼기</Key>를 눌러요. 잘 모르면 그대로 두세요.
+                </p>
+              </HelpTip>
+            }
+          >
             {[false, true].map((avoidFragrance) => (
               <Choice
                 key={String(avoidFragrance)}
@@ -321,12 +365,17 @@ function PickRow({ product, title, picked, alsoIn, onToggle }: RowProps) {
   );
 }
 
-function Choices({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
+type ChoicesProps = { id?: string; title: string; help: ReactNode; children: ReactNode };
+
+function Choices({ id, title, help, children }: ChoicesProps) {
   return (
-    <fieldset id={id}>
-      <legend className="text-lg font-extrabold">{title}</legend>
-      <div className="mt-2 flex flex-wrap gap-2">{children}</div>
-    </fieldset>
+    <section id={id} role="group" aria-label={title}>
+      <div className="flex items-center gap-1">
+        <h2 className="text-lg font-extrabold">{title}</h2>
+        {help}
+      </div>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </section>
   );
 }
 

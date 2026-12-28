@@ -95,7 +95,7 @@ export type JudgeResult = {
 export const ENOUGH = "지금 있는 것으로 충분해요";
 export const POSITION_UNKNOWN = "위치를 몰라 비교하지 못했어요";
 const NOTE_PARTIAL = "일부 성분만 보고 비교했어요";
-const NOTE_ESTIMATED = "성분이 앞쪽인지는 적힌 순서로 추정했어요";
+export const NOTE_ESTIMATED = "성분이 앞쪽인지는 적힌 순서로 추정했어요";
 
 type Analyzed = {
   product: Product;

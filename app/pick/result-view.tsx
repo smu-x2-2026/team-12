@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { CheckRequest, CheckResult, ProductDetail, ProductSummary, ResultCard } from "@/lib/check-types";
 import { explain } from "@/lib/explain";
-import { formatBudget, formatGoals, formatRegularPrice, formatWon, trimRoleLabel } from "@/lib/format";
-import type { Comparison, Verdict } from "@/lib/judge/overlap";
+import { formatBudget, formatGoals, formatRegularPrice, formatWon } from "@/lib/format";
+import { NOTE_ESTIMATED, type Comparison, type Verdict } from "@/lib/judge/overlap";
 import type { GoalGap } from "@/lib/judge/recommend";
 import { CartButton } from "../ui/cart";
 import { Brand, IngredientNotice, Price, ProductName } from "../ui/product-info";
+import { HelpTip, Key, VerdictList } from "../ui/guide";
+import { IngredientNames } from "../ui/ingredient-name";
 import { IngredientRows } from "../ui/ingredient-rows";
 import { AppFrame, Badge, BottomDock, Icon, secondaryButton, TopBar } from "../ui/app-frame";
 
@@ -82,9 +84,24 @@ export function ResultView({ products, result, request, isSample, onBack }: Prop
 
       <main className="flex-1 px-5 pb-8">
         <section className={`-mx-5 px-5 pt-6 pb-1 ${result.enough ? "bg-good-soft" : "bg-brand-soft"}`}>
-          <h1 ref={headingRef} tabIndex={-1} className="text-3xl leading-snug font-extrabold tracking-tight outline-none">
-            {result.headline}
-          </h1>
+          <div className="flex items-start justify-between gap-2">
+            <h1 ref={headingRef} tabIndex={-1} className="text-3xl leading-snug font-extrabold tracking-tight outline-none">
+              {result.headline}
+            </h1>
+            <HelpTip topic="결과 읽는 법">
+              <VerdictList />
+              <p>
+                <Key>파란 성분 이름</Key>을 누르면 무엇에 좋은지 나와요.
+              </p>
+              <details>
+                <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">어떻게 비교했나요?</summary>
+                <p className="text-sm">
+                  전성분의 앞쪽에 적힌 주요 성분끼리 비교했어요. {result.lowDoseNames.join(", ")}은 적은 양으로도 쓰는
+                  성분이라 어디에 적혀 있든 비교했어요.
+                </p>
+              </details>
+            </HelpTip>
+          </div>
           <div className="mt-2 space-y-2 text-ink-sub empty:hidden">
             {savings && (
               <p>
@@ -97,12 +114,14 @@ export function ResultView({ products, result, request, isSample, onBack }: Prop
               </p>
             )}
             {result.mode === "추천" && result.enough && (
-              <p>
+              <div>
                 {goals.length === 1
                   ? `‘${goals[0]}’ 관련 성분이 쓰던 제품에 이미 있어요: `
                   : `고른 목적 ${goals.length}개와 관련된 성분이 모두 쓰던 제품에 이미 있어요: `}
-                <strong className="text-ink">{result.alreadyOwned.join(", ")}</strong>
-              </p>
+                <strong className="text-ink">
+                  <IngredientNames names={result.alreadyOwned} />
+                </strong>
+              </div>
             )}
             {gaps
               // 목적이 하나인데 못 찾은 것은 제목에서 이미 알렸다
@@ -144,12 +163,6 @@ export function ResultView({ products, result, request, isSample, onBack }: Prop
           </ul>
         ) : (
           <>
-            {cards.some((card) => card.comparison) && (
-              <p className="mt-4 text-sm text-ink-sub">
-                전성분의 앞쪽에 적힌 주요 성분끼리 비교했어요. {result.lowDoseNames.join(", ")}은 적은 양으로도 쓰는 성분이라
-                어디에 적혀 있든 비교했어요.
-              </p>
-            )}
             {cards.length > 0 && (
               <ul className="divide-y divide-line">
                 {cards.map((card) => (
@@ -279,9 +292,12 @@ function GapLine({ gap, showRank }: { gap: GoalGap; showRank: boolean }) {
   const name = `${showRank ? `${gap.rank}순위 ` : ""}‘${gap.goal}’`;
   if (gap.why === "이미 있음") {
     return (
-      <p>
-        {name} 관련 성분이 쓰던 제품에 이미 있어요: <strong className="text-ink">{gap.owned.join(", ")}</strong>
-      </p>
+      <div>
+        {name} 관련 성분이 쓰던 제품에 이미 있어요:{" "}
+        <strong className="text-ink">
+          <IngredientNames names={gap.owned} />
+        </strong>
+      </div>
     );
   }
   return (
@@ -293,56 +309,57 @@ function GapLine({ gap, showRank }: { gap: GoalGap; showRank: boolean }) {
   );
 }
 
-/** 이미 있는 성분과 새로 더해지는 성분을 나란히 보여 준다 */
+/** 이미 있는 성분과 새로 더해지는 성분. 이름만 보여 주고, 무엇에 좋은지는 이름을 누르면 나온다 */
 function CompareTable({ comparison, hasOwned }: { comparison: Comparison; hasOwned: boolean }) {
-  const { owned, added } = comparison;
+  const columns = [
+    ...(hasOwned ? [{ title: "이미 있어요", items: comparison.owned, line: "border-line-strong", color: "" }] : []),
+    {
+      title: hasOwned ? "새로 더해져요" : "이 제품의 주요 성분",
+      items: comparison.added,
+      line: "border-brand",
+      color: "text-brand-dark",
+    },
+  ];
   return (
-    <div className={`mt-5 grid gap-5 ${hasOwned ? "grid-cols-2" : ""}`}>
-      {hasOwned && (
-        <section>
-          <h3 className="border-b-2 border-line-strong pb-2 text-sm font-bold">이미 있어요</h3>
-          {owned.length === 0 && <p className="mt-2 text-sm text-ink-sub">없음</p>}
-          <ul className="mt-2 space-y-3">
-            {owned.map(({ label, ingredients, inThisProduct }) => (
-              <li key={label}>
-                <p className="font-semibold wrap-anywhere">{ingredients.join(", ")}</p>
-                <p className="text-sm text-ink-sub empty:hidden">{trimRoleLabel(label, ingredients)}</p>
-                {inThisProduct.length > 0 && (
-                  <p className="mt-1 text-sm text-hold wrap-anywhere">
-                    {inThisProduct.every((name) => ingredients.includes(name))
-                      ? "이 제품에도 있어요"
-                      : `이 제품에도 비슷한 성분이 있어요: ${inThisProduct.join(", ")}`}
-                  </p>
-                )}
+    <div className={`mt-2 mb-5 grid gap-5 ${hasOwned ? "grid-cols-2" : ""}`}>
+      {columns.map(({ title, items, line, color }) => (
+        <section key={title}>
+          <h3 className={`border-b-2 pb-2 text-sm font-bold ${line} ${color}`}>{title}</h3>
+          {items.length === 0 && <p className="mt-2 text-sm text-ink-sub">없음</p>}
+          <ul className="mt-3 space-y-3">
+            {items.map(({ label, ingredients }) => (
+              <li key={label} className="font-semibold wrap-anywhere">
+                <IngredientNames names={ingredients} />
               </li>
             ))}
           </ul>
         </section>
-      )}
-      <section>
-        <h3 className="border-b-2 border-brand pb-2 text-sm font-bold text-brand-dark">{hasOwned ? "새로 더해져요" : "이 제품의 주요 성분"}</h3>
-        {added.length === 0 && <p className="mt-2 text-sm text-ink-sub">없음</p>}
-        <ul className="mt-2 space-y-3">
-          {added.map(({ label, ingredients, forGoals, ownedElsewhere }) => (
-            <li key={label}>
-              <p className="font-semibold wrap-anywhere">{ingredients.join(", ")}</p>
-              <p className="text-sm text-ink-sub empty:hidden">{trimRoleLabel(label, ingredients)}</p>
-              {forGoals.length > 0 && (
-                <p className="mt-1 text-sm font-bold text-brand-dark">✓ {forGoals.join(", ")} 관련</p>
-              )}
-              {ownedElsewhere && (
-                <p className="mt-1 text-sm text-ink-sub">
-                  {ownedElsewhere === "1% 이하"
-                    ? "비슷한 성분이 쓰던 제품에도 조금 있어요(1% 이하로 보임)"
-                    : "비슷한 성분이 쓰던 제품에도 있지만 얼마나인지 몰라요"}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+      ))}
     </div>
   );
+}
+
+/** 성분마다 어떻게 비교했는지. 근거 보기를 눌러야 나온다 */
+function comparisonNotes({ owned, added }: Comparison): string[] {
+  return [
+    ...owned
+      .filter((o) => o.inThisProduct.length > 0)
+      .map((o) =>
+        o.inThisProduct.every((name) => o.ingredients.includes(name))
+          ? `${o.inThisProduct.join(", ")}: 쓰던 제품과 이 제품에 모두 있어요`
+          : `${o.inThisProduct.join(", ")}: 쓰던 제품의 ${o.ingredients.join(", ")}과(와) 비슷한 성분이에요`,
+      ),
+    ...added.flatMap(({ ingredients, forGoals, ownedElsewhere }) => [
+      ...(forGoals.length > 0 ? [`${ingredients.join(", ")}: ${forGoals.join(", ")} 관련`] : []),
+      ...(ownedElsewhere
+        ? [
+            ownedElsewhere === "1% 이하"
+              ? `${ingredients.join(", ")}: 비슷한 성분이 쓰던 제품에도 조금 있어요(1% 이하로 보임)`
+              : `${ingredients.join(", ")}: 비슷한 성분이 쓰던 제품에도 있지만 얼마나인지 몰라요`,
+          ]
+        : []),
+    ]),
+  ];
 }
 
 function ProductHead({ product, tag, tagClass }: { product: ProductDetail; tag: string; tagClass: string }) {
@@ -403,18 +420,19 @@ function Why({ card, goals, hasOwned }: { card: ResultCard; goals: string[]; has
 type CardProps = { card: ResultCard; goals: string[]; hasOwned: boolean; showChooseOne: boolean };
 
 function Card({ card, goals, hasOwned, showChooseOne }: CardProps) {
+  // 순서로 추정했다는 말은 근거 보기의 "많이 든 성분"에 적혀 있다
+  const notes = card.notes.filter((note) => note !== NOTE_ESTIMATED || card.ingredients.front.length === 0);
   return (
     <li className="py-6">
       <ProductHead product={card} tag={card.verdict} tagClass={TAG[card.verdict]} />
       <Why card={card} goals={goals} hasOwned={hasOwned} />
       <BlockedBy card={card} />
-      {card.comparison && <CompareTable comparison={card.comparison} hasOwned={hasOwned} />}
       {showChooseOne && card.chooseOneWith.length > 0 && (
         <p className="mt-2 text-sm font-semibold">
           ‘{card.chooseOneWith.join("’, ‘")}’ 제품과 역할이 겹치니 하나만 고르세요.
         </p>
       )}
-      {card.notes.map((note) => (
+      {notes.map((note) => (
         <p key={note} className="mt-2 text-sm text-ink-sub">
           {note}
         </p>
@@ -422,22 +440,34 @@ function Card({ card, goals, hasOwned, showChooseOne }: CardProps) {
       {card.status !== "미확인" && (
         <details className="mt-2">
           <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-brand-dark">근거 보기</summary>
-          <Ingredients product={card} reason={card.reason} />
+          {card.comparison && <CompareTable comparison={card.comparison} hasOwned={hasOwned} />}
+          <Ingredients product={card} reason={card.reason} notes={card.comparison ? comparisonNotes(card.comparison) : []} />
         </details>
       )}
     </li>
   );
 }
 
-function Ingredients({ product, reason }: { product: ProductDetail; reason?: string }) {
+function Ingredients({ product, reason, notes = [] }: { product: ProductDetail; reason?: string; notes?: string[] }) {
   const { front, frontEstimated, low, separate, unknownCount, notInDictionaryCount } = product.ingredients;
   // 모른다는 안내는 제품 이름 밑에 이미 있다
   if (product.status === "미확인") return null;
   return (
     <dl className="mt-3 space-y-3 text-sm leading-relaxed">
       {reason && <Row title="판단한 이유">{reason}</Row>}
+      {notes.length > 0 && (
+        <Row title="성분 비교">
+          {notes.map((note) => (
+            <span key={note} className="block">
+              {note}
+            </span>
+          ))}
+        </Row>
+      )}
       {front.length > 0 && (
-        <Row title={frontEstimated ? "많이 든 성분(적힌 순서로 추정)" : "많이 든 성분"}>{front.join(", ")}</Row>
+        <Row title={frontEstimated ? "많이 든 성분(적힌 순서로 추정)" : "많이 든 성분"}>
+          <IngredientNames names={front} />
+        </Row>
       )}
       {separate.length > 0 && <Row title="향료와 착색제">{separate.join(", ")}</Row>}
       {low.length + unknownCount + notInDictionaryCount > 0 && (
