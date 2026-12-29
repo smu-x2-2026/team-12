@@ -789,11 +789,11 @@
       "ingredient_source_type": "판매처",
       "ingredient_checked_at": "2026-12-16",
       "ingredient_reference_url": null,
-      "regular_price": 20900,
-      "sale_price": 19855,
-      "price_source_url": "https://m-shinsegaemall.ssg.com/mall/search.ssg?target=mobile&query=%EB%A9%94%EB%94%94%ED%9E%90+%ED%8C%A9",
-      "price_checked_at": "2026-12-28",
-      "note": "전성분을 읽은 이마트몰 페이지는 품절 표시(19,800원). 무신사는 20,300원으로 표시."
+      "regular_price": 32000,
+      "sale_price": 24000,
+      "price_source_url": "https://medihealshop.com/product/detail.html?product_no=502",
+      "price_checked_at": "2026-12-29",
+      "note": "전성분을 읽은 이마트몰 페이지는 품절 표시(19,800원). 무신사는 20,300원으로 표시. 정가는 2026-12-29에 메디힐 공식몰 소비자가로 고쳤다(전에는 SSG 가격 20,900원)."
     },
     {
       "id": "MED-08",
@@ -856,11 +856,11 @@
       "ingredient_source_type": "판매처",
       "ingredient_checked_at": "2026-12-28",
       "ingredient_reference_url": null,
-      "regular_price": 14700,
-      "sale_price": null,
-      "price_source_url": "https://www.musinsa.com/products/3993449",
-      "price_checked_at": "2026-12-28",
-      "note": "SSG 페이지는 선크림 3종 선택 상품이고 50g으로 표기(최적가 12,900원). 무신사는 50ml로 표기."
+      "regular_price": 17000,
+      "sale_price": 16800,
+      "price_source_url": "https://medihealshop.com/product/detail.html?product_no=909",
+      "price_checked_at": "2026-12-29",
+      "note": "SSG 페이지는 선크림 3종 선택 상품이고 50g으로 표기(최적가 12,900원). 무신사는 50ml로 표기. 정가는 2026-12-29에 메디힐 공식몰 소비자가로 고쳤다(전에는 무신사 가격 14,700원)."
     },
     {
       "id": "TOR-01",

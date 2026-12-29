@@ -1,5 +1,5 @@
 // 결과 카드에서 가장 먼저 보이는 이유. 핵심 성분과 쉬운 문장을 만든다. 데이터를 읽지 않는다.
-import type { ResultCard } from "./check-types.ts";
+import type { CheckResult, ResultCard } from "./check-types.ts";
 import type { Rule } from "./judge/overlap.ts";
 
 export type Explanation = {
@@ -25,6 +25,12 @@ const TITLE: Record<Rule, string> = {
   "위치 모름": "아직 비교할 수 없어요",
   "자외선 차단": "쓰던 것에 선크림이 없어요",
 };
+
+/** 결과 맨 위의 제목. 추천할 제품이 하나도 없을 때만 결론(headline)을 크게 보여 준다 */
+export function resultTitle({ graph, headline }: Pick<CheckResult, "graph" | "headline">): string {
+  if (graph.picks.length === 0) return headline;
+  return graph.picks[0].kind === "바꾸기" ? "바꾼다면 이 제품을 추천해요" : "이 제품을 추천해요";
+}
 
 type Input = Pick<ResultCard, "rule" | "verdict" | "reason" | "comparison"> & Partial<Pick<ResultCard, "category" | "otherKindFrom">>;
 

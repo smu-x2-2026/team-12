@@ -2,11 +2,10 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { CheckRequest, CheckResult, IngredientInfo } from "@/lib/check-types";
-import { explain } from "@/lib/explain";
 import { IngredientInfoProvider } from "../ui/ingredient-name";
 import { prefersLessMotion, Reveal, STEP_SHOWN } from "./motion";
 import { Phone } from "./phone";
-import { ChoiceScreen, GoalScreen, PickScreen, ResultScreen, type Choice, type PickOptions, type Tab } from "./phone-screens-v2";
+import { ConditionScreen, PickScreen, ResultScreen, type PickOptions, type Tab } from "./phone-screens-v2";
 
 /** 한 바퀴 도는 시간. about.css의 .about-turn과 같아야 한다 */
 const TURN_MS = 900;
@@ -17,14 +16,13 @@ type Beat = {
   request: CheckRequest;
   tap?: string;
 } & (
-  | { view: "goal" }
-  | { view: "choice"; kind: Choice }
+  | { view: "conditions"; scrolled?: "budget" }
   | { view: "pick"; tab: Tab; pending?: boolean }
-  | { view: "result"; result: CheckResult; scrolled?: Below; info?: string }
+  | { view: "result"; result: CheckResult; scrolled?: Below; info?: string; sheet?: boolean }
 );
 
-/** 결과 화면에서 내려가 멈출 곳. more는 "이런 건 안 사도 돼요", cards는 제품 카드다 */
-type Below = "more" | "cards";
+/** 결과 화면에서 내려가 멈출 곳. chart는 육각형, added는 더해지는 성분, more는 더 보기 링크다 */
+type Below = "more" | "chart" | "added";
 type Example = { request: CheckRequest; result: CheckResult };
 type Props = {
   options: PickOptions;
@@ -40,14 +38,21 @@ type Props = {
 
 const TAP_MS = 1150;
 
-/** 마지막 창에서 결과 보기를 누르고, 결과가 나오고, 천천히 아래로 내린다 */
+/** 마지막 화면에서 결과 보기를 누르고, 결과가 나오고, 천천히 아래로 내린다 */
 function playResult({ request, result }: Example, scrolled: Below): Beat[] {
   return [
     { ms: 700, view: "pick", tab: "wanted", request },
     { ms: TAP_MS, view: "pick", tab: "wanted", request, tap: "submit" },
     { ms: 1000, view: "pick", tab: "wanted", request, pending: true },
     { ms: 2200, view: "result", request, result },
-    { ms: 0, view: "result", request, result, scrolled },
+    ...(scrolled === "more"
+      ? ([
+          // 다 내려간 뒤에 안 사도 되는 것을 눌러 들어가 본다
+          { ms: 2000, view: "result", request, result, scrolled },
+          { ms: TAP_MS, view: "result", request, result, scrolled, tap: "skip" },
+          { ms: 0, view: "result", request, result, scrolled, sheet: true },
+        ] satisfies Beat[])
+      : ([{ ms: 0, view: "result", request, result, scrolled }] satisfies Beat[])),
   ];
 }
 
@@ -59,10 +64,11 @@ function buildScenes({ goals }: PickOptions, held: Example, picked: Example, ing
 
   let request: CheckRequest = { ...full, ownedIds: [], wantedIds: [] };
   // 예산과 종류는 그대로 두고 다음으로 넘어간다
-  const pick: Beat[] = (["budget", "categories"] as const).flatMap((kind): Beat[] => [
-    { ms: 1100, view: "choice", kind, request },
-    { ms: TAP_MS, view: "choice", kind, request, tap: "submit" },
-  ]);
+  const pick: Beat[] = [
+    { ms: 700, view: "conditions", request },
+    { ms: 1300, view: "conditions", request, scrolled: "budget" },
+    { ms: TAP_MS, view: "conditions", request, scrolled: "budget", tap: "submit" },
+  ];
   const add = (key: "ownedIds" | "wantedIds", tab: Tab) =>
     full[key].forEach((id, i) => {
       pick.push({ ms: TAP_MS, view: "pick", tab, request, tap: `row-${i}` });
@@ -75,23 +81,23 @@ function buildScenes({ goals }: PickOptions, held: Example, picked: Example, ing
 
   return [
     [
-      { ms: 700, view: "goal", request: empty },
-      { ms: TAP_MS, view: "goal", request: empty, tap: `goal-${goal}` },
-      { ms: 0, view: "goal", request: { ...empty, goals: full.goals } },
+      { ms: 700, view: "conditions", request: empty },
+      { ms: TAP_MS, view: "conditions", request: empty, tap: `goal-${goal}` },
+      { ms: 0, view: "conditions", request: { ...empty, goals: full.goals } },
     ],
     pick,
     playResult(held, "more"),
-    playResult(picked, "cards"),
+    playResult(picked, "chart"),
     [
       // 화면이 다 내려간 뒤에 누른다(about.css의 .about-scroll 2초)
-      { ms: 2000, view: "result", ...picked, scrolled: "cards" },
-      { ms: TAP_MS, view: "result", ...picked, scrolled: "cards", tap: "ingredient" },
-      { ms: 0, view: "result", ...picked, scrolled: "cards", info: ingredient },
+      { ms: 2000, view: "result", ...picked, scrolled: "added" },
+      { ms: TAP_MS, view: "result", ...picked, scrolled: "added", tap: "ingredient" },
+      { ms: 0, view: "result", ...picked, scrolled: "added", info: ingredient },
     ],
   ];
 }
 
-const INGREDIENT = '[data-demo="cards"] button[aria-haspopup]';
+const INGREDIENT = '[data-demo="added"] button[aria-haspopup]';
 const selectorOf = (tap: string) => {
   if (tap === "ingredient") return INGREDIENT;
   if (tap.startsWith("goal-")) return `[data-demo="goals"] > button:nth-of-type(${Number(tap.slice(5)) + 1})`;
@@ -100,8 +106,8 @@ const selectorOf = (tap: string) => {
 
 /** 휴대폰 하나를 붙여 두고, 단계가 바뀔 때마다 한 바퀴 돌린다. 단계 안에서는 앱을 쓰는 모습이 저절로 이어진다 */
 export function Stage({ options, held, picked, info, children }: Props) {
-  // 추천 결과의 첫 카드에서 맨 위에 나오는 성분을 눌러 본다
-  const [ingredient] = useState(() => explain(picked.result.cards[0], picked.request.goals, true).ingredients[0]);
+  // 추천한 첫 제품이 더해 주는 성분 가운데 설명이 있는 첫 번째를 눌러 본다
+  const [ingredient] = useState(() => picked.result.graph.picks[0].added.find((name) => info[name]) ?? "");
   const [scenes] = useState(() => buildScenes(options, held, picked, ingredient));
   const [now, setNow] = useState({ scene: 0, beat: 0 });
   const [playing, setPlaying] = useState(false);
@@ -111,7 +117,7 @@ export function Stage({ options, held, picked, info, children }: Props) {
   const screenRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef<HTMLSpanElement>(null);
   const beat = scenes[now.scene][now.beat];
-  // 이번 예시에서 담을 제품만 보여 준다. 담을 것이 없는 창에는 목록의 앞쪽 제품을 보여 준다
+  // 이번 예시에서 담을 제품만 보여 준다. 담을 것이 없는 화면에는 목록의 앞쪽 제품을 보여 준다
   const rowsOf = (tab: Tab) => {
     const ids = (now.scene >= 3 ? picked : held).request[tab === "owned" ? "ownedIds" : "wantedIds"];
     return ids.length > 0 ? options.products.filter((p) => ids.includes(p.id)) : options.products.slice(0, 3);
@@ -189,13 +195,15 @@ export function Stage({ options, held, picked, info, children }: Props) {
     return () => clearTimeout(timer);
   }, [playing, now, scenes]);
 
-  // 화살표를 누를 곳으로 옮기고, 결과 화면을 아래로 내린다
+  // 화살표를 누를 곳으로 옮기고, 결과 화면과 하나라도 담은 목록을 아래로 내린다
   useLayoutEffect(() => {
     const screen = screenRef.current;
     const cursor = cursorRef.current;
     if (!screen || !cursor) return;
     const scroll = screen.querySelector<HTMLElement>('[data-demo="scroll"]');
-    const below = beat.view === "result" && beat.scrolled ? screen.querySelector<HTMLElement>(`[data-demo="${beat.scrolled}"]`) : null;
+    const picked = beat.view === "pick" && beat.request[beat.tab === "owned" ? "ownedIds" : "wantedIds"].length > 0;
+    const to = beat.view !== "pick" ? beat.scrolled : picked ? "rows" : undefined;
+    const below = to ? screen.querySelector<HTMLElement>(`[data-demo="${to}"]`) : null;
     const down = scroll && below ? offsetIn(below, scroll).y : 0;
     if (scroll) scroll.style.transform = down ? `translateY(${-down}px)` : "";
     const box = screen.querySelector<HTMLElement>('[data-demo="info"]');
@@ -205,7 +213,7 @@ export function Stage({ options, held, picked, info, children }: Props) {
     cursor.style.opacity = target && playing ? "1" : "0";
     if (target) {
       const { x, y } = offsetIn(target, screen);
-      // 결과 화면은 위로 밀려 있어 그만큼 뺀다
+      // 위로 밀려 있는 만큼 뺀다
       const top = scroll?.contains(target) ? y - down : y;
       cursor.style.transform = `translate(${x + target.offsetWidth / 2}px, ${top + target.offsetHeight * 0.65}px)`;
     }
@@ -221,15 +229,15 @@ export function Stage({ options, held, picked, info, children }: Props) {
                 <Phone className="mx-auto">
                   <div ref={screenRef} className="relative flex min-h-0 flex-1 flex-col">
                     <IngredientInfoProvider info={info}>
-                      {beat.view === "goal" && <GoalScreen {...options} request={beat.request} />}
-                      {beat.view === "choice" && <ChoiceScreen {...options} kind={beat.kind} request={beat.request} />}
+                      {beat.view === "conditions" && <ConditionScreen {...options} request={beat.request} />}
                       {beat.view === "pick" && (
-                        <PickScreen rows={rowsOf(beat.tab)} request={beat.request} tab={beat.tab} pending={beat.pending ?? false} />
+                        <PickScreen rows={rowsOf(beat.tab)} categories={options.categories} request={beat.request} tab={beat.tab} pending={beat.pending ?? false} />
                       )}
                       {beat.view === "result" && (
                         <ResultScreen
                           result={beat.result}
                           request={beat.request}
+                          sheet={beat.sheet}
                           info={beat.info ? { name: beat.info, info: info[beat.info] } : undefined}
                         />
                       )}
@@ -238,7 +246,7 @@ export function Stage({ options, held, picked, info, children }: Props) {
                       <svg
                         key={`${now.scene}-${now.beat}`}
                         viewBox="0 0 24 32"
-                        className="about-cursor-arrow fill-navy stroke-white"
+                        className="about-cursor-arrow fill-ink stroke-white"
                         strokeWidth="2"
                         strokeLinejoin="round"
                       >

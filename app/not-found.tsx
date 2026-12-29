@@ -10,7 +10,7 @@ export default function NotFound() {
       <p className="text-ink-sub">주소가 바뀌었거나 잘못 적었을 수 있어요.</p>
       <Link
         href="/"
-        className="flex min-h-13 items-center justify-center rounded-lg bg-brand px-5 text-lg font-bold text-white hover:bg-brand-dark"
+        className="flex min-h-13 items-center justify-center rounded-xl bg-brand px-5 text-lg font-bold text-white hover:bg-brand-dark"
       >
         첫 화면으로 가기
       </Link>

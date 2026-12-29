@@ -2,14 +2,28 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 export const primaryButton =
-  "flex min-h-14 w-full items-center justify-center gap-2 rounded-lg bg-brand px-5 text-lg font-bold text-white hover:bg-brand-dark disabled:bg-ink-sub";
+  "flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 text-base font-bold text-white hover:bg-brand-dark disabled:bg-ink-sub";
 export const secondaryButton =
   "flex min-h-11 items-center justify-center rounded-lg border border-line-strong bg-white px-4 font-bold text-ink hover:border-brand hover:text-brand";
 
-/** 화면마다 같은 틀. PC에서는 가운데에 휴대폰 너비로 보여 준다 */
+/** 고르는 버튼의 모양. 고른 것은 어디서나 얇은 파란 테두리와 굵은 파란 글씨로 보여 준다 */
+export const optionOff = "border-line-strong bg-white font-semibold text-ink-sub";
+export const optionOn = "border-brand bg-white font-bold text-brand";
+
+/** 고른 그림 칸에 붙이는 표시 */
+export function CheckMark({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={`shrink-0 ${className}`}>
+      <circle cx="10" cy="10" r="10" className="fill-brand" />
+      <path d="M5.500 10.300l3 3 6-6.300" className="stroke-white" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 화면마다 같은 틀. 태블릿(768px부터)은 가득 채우고, PC(1024px부터)는 가운데에 896px 너비로 보여 준다 */
 export function AppFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-white sm:border-x sm:border-line">
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-white sm:border-x sm:border-line md:max-w-3xl lg:max-w-4xl">
       {children}
     </div>
   );
@@ -30,7 +44,7 @@ type BarProps = { title: string; left: ReactNode; right?: ReactNode };
 
 export function TopBar({ title, left, right }: BarProps) {
   return (
-    <header className="on-navy sticky top-0 z-10 flex min-h-14 items-center justify-between gap-2 bg-navy px-4 text-white">
+    <header className="sticky top-0 z-20 flex min-h-14 items-center justify-between gap-2 border-b border-line bg-white px-4">
       <div className="flex min-w-0 items-center gap-2">
         {left}
         <p className="font-bold">{title}</p>
@@ -45,7 +59,7 @@ export function BackLink({ href, label }: { href: string; label: string }) {
     <Link
       href={href}
       aria-label={label}
-      className="-ml-3 flex size-11 items-center justify-center rounded-lg hover:bg-white/10"
+      className="-ml-3 flex size-11 items-center justify-center rounded-lg hover:bg-muted"
     >
       <Icon name="back" />
     </Link>
@@ -57,7 +71,7 @@ export function BarLink({ href, children }: { href: string; children: ReactNode 
   return (
     <Link
       href={href}
-      className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-bold hover:bg-white/10"
+      className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold hover:bg-muted"
     >
       {children}
     </Link>
@@ -66,7 +80,7 @@ export function BarLink({ href, children }: { href: string; children: ReactNode 
 
 export function Badge({ children }: { children: ReactNode }) {
   return (
-    <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold">{children}</span>
+    <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-bold">{children}</span>
   );
 }
 

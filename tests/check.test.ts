@@ -374,3 +374,18 @@ test("같은 종류를 하나라도 쓰고 있으면 종류가 다르다고 하�
   const otherCream = of("크림").find((c) => c.id !== cream.id)!;
   assert.deepEqual(run([toner.id, otherCream.id], cream.id).otherKindFrom, []);
 });
+
+test("많이 알려진 브랜드를 먼저 보여 주고, 빠지거나 두 번 나오는 브랜드가 없다", () => {
+  const { brands, products } = getPickOptions();
+  const { brandOrder } = loadJudgeData();
+  assert.deepEqual(brands.slice(0, brandOrder.length), brandOrder);
+  assert.deepEqual([...brands].sort(), [...new Set(products.map((p) => p.brand))].sort());
+});
+
+test("예산은 1,000원 단위로 고르고, 가장 싼 제품부터 가장 비싼 제품까지 다룬다", () => {
+  const { budgets, products } = getPickOptions();
+  const prices = products.flatMap((p) => (p.price === null ? [] : [p.price]));
+  assert.ok(budgets.every((budget, i) => i === 0 || budget - budgets[i - 1] === 1000));
+  assert.ok(budgets[0] >= Math.min(...prices));
+  assert.ok(budgets[budgets.length - 1] >= Math.max(...prices));
+});

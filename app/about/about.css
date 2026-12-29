@@ -152,6 +152,11 @@
   transition: transform 2s cubic-bezier(0.45, 0, 0.55, 1);
 }
 
+/* 담기 화면은 다음 제품을 누르기 전에 다 내려가야 한다 */
+.about-scroll-quick {
+  transition-duration: 0.5s;
+}
+
 /* 직접 골라 보는 미리보기에서는 기다리지 않게 빨리 내린다 */
 .about-preview .about-scroll {
   transition-duration: 0.7s;

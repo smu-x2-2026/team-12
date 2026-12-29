@@ -201,6 +201,19 @@ export function findOwnedForGoals(ownedIds: string[], goals: string[], data: Jud
   return [...new Set(names)];
 }
 
+/** 이 제품들에 있는 역할을, 비교할 때 보는 주요 성분으로 있는 것과 그 밖의 자리에 있는 것으로 나눈다 */
+export function findMainAndMinor(productIds: string[], goal: string, data: JudgeData): { main: Set<string>; minor: Set<string> } {
+  const main = new Set<string>();
+  const minor = new Set<string>();
+  const ignored = data.ignoredIngredients[goal] ?? [];
+  for (const product of data.products.filter((p) => productIds.includes(p.id))) {
+    const { items, roles } = analyze(product, [goal], data);
+    for (const role of roles.keys()) main.add(role);
+    for (const { role, name, mainRole } of items) if (role !== null && mainRole && !ignored.includes(name)) minor.add(role);
+  }
+  return { main, minor };
+}
+
 /** 쓰던 제품에 이미 있는 주요 성분과 그 성분이 든 제품. 고른 목적과 상관없이 모두 모은다 */
 export function listOwnedIngredients(ownedIds: string[], data: JudgeData): { name: string; productIds: string[] }[] {
   const found = new Map<string, string[]>();

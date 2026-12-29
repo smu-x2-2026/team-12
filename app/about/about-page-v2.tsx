@@ -30,14 +30,14 @@ const GUESSES = [
   { word: "추천", color: "text-brand" },
   { word: "보류", color: "text-hold" },
   { word: "충분해요", color: "text-good" },
-  { word: "?", color: "text-navy" },
+  { word: "?", color: "text-ink" },
 ];
 
 const heading = "text-3xl leading-tight font-extrabold tracking-tight sm:text-5xl sm:leading-[1.15]";
 
-/** 서비스 소개 v2. 제품 100개와 다섯 창으로 바뀐 앱에 맞췄다. 휴대폰 속 화면, 성분, 금액은 앱과 같은 계산으로 만든다 */
+/** 서비스 소개 v2. 제품 100개로 늘어난 앱에 맞췄다. 휴대폰 속 화면, 성분, 금액은 앱과 같은 계산으로 만든다 */
 export default function AboutPage() {
-  const { products, categories, goals, goalHints, maxGoals, budgets, sample, practiceIds } = getPickOptions();
+  const { products, categories, goals, maxGoals, budgets, sample, practiceIds } = getPickOptions();
   const info = getIngredientInfo();
   const held = check(sample);
   const picked = check(RECOMMEND_SAMPLE);
@@ -53,7 +53,7 @@ export default function AboutPage() {
   const toExample = (title: string, request: CheckRequest, result: CheckResult): PreviewExample => ({
     title,
     facts: [
-      { label: "고민", value: request.goals.join(", ") },
+      { label: "관리 목적", value: request.goals.join(", ") },
       { label: "쓰던 것", value: brands(request.ownedIds) },
       { label: "사려는 것", value: brands(request.wantedIds) },
     ],
@@ -72,7 +72,7 @@ export default function AboutPage() {
       q: "어떤 제품을 비교할 수 있나요?",
       a: `${categories.join(", ")} ${products.length}개예요. 브랜드는 ${brandCount}곳이에요: ${brands(products.map((p) => p.id))}`,
     },
-    { q: "쓰던 화장품이 없어도 되나요?", a: "네. 비워 두면 고른 고민과 예산에 맞는 제품을 추천해요." },
+    { q: "쓰던 화장품이 없어도 되나요?", a: "네. 비워 두면 고른 관리 목적과 예산에 맞는 제품을 추천해요." },
     { q: "지금 쓰는 것으로 충분하면 어떻게 되나요?", a: "충분하다고 알려 드려요. 그래도 하나 더 사거나 다른 제품으로 갈아타고 싶을 때 볼 제품도 함께 보여 드려요." },
     { q: "토너를 쓰는데 크림을 사도 되나요?", a: "성분이 겹치면 보류하고 “성분은 이미 있어요. 종류가 필요할 때만 사세요”라고 알려 드려요. 쓰던 크림이 없다면 사도 괜찮아요." },
     { q: "결과는 어떻게 정하나요?", a: "공개된 전성분에서 앞쪽에 적힌 성분을 주로 비교해요. AI가 아니라 정해 둔 규칙으로 계산해요." },
@@ -83,7 +83,7 @@ export default function AboutPage() {
 
   return (
     <div className="about bg-white">
-      <header className="on-navy sticky top-0 z-20 bg-navy text-white">
+      <header className="sticky top-0 z-20 border-b border-line bg-white">
         <div className={`${container} flex min-h-14 items-center justify-between gap-3`}>
           <Link href="/" className="flex min-h-11 items-center gap-2.5 font-bold">
             <ProgressMark />
@@ -91,7 +91,7 @@ export default function AboutPage() {
           </Link>
           <Link
             href="/pick"
-            className="flex min-h-11 shrink-0 items-center rounded-lg bg-white px-4 text-sm font-bold text-navy hover:bg-brand-soft"
+            className="flex min-h-11 shrink-0 items-center rounded-lg bg-brand px-4 text-sm font-bold text-white hover:bg-brand-dark"
           >
             시작하기
           </Link>
@@ -99,7 +99,7 @@ export default function AboutPage() {
       </header>
 
       <main>
-        <section className="on-navy overflow-x-clip bg-navy text-white">
+        <section className="overflow-x-clip border-b border-line">
           <div className={`${container} grid min-h-[calc(100dvh-3.5rem)] items-center gap-14 py-14 lg:grid-cols-[1fr_auto]`}>
             <div>
               <div className="about-meet mb-10 w-36 [--gap:57.14%] sm:w-44">
@@ -126,7 +126,7 @@ export default function AboutPage() {
               </div>
             </div>
             <HeroPhone>
-              <Phone bottom="navy" className="mx-auto lg:mx-0">
+              <Phone className="mx-auto lg:mx-0">
                 <CoverScreen />
               </Phone>
             </HeroPhone>
@@ -149,7 +149,7 @@ export default function AboutPage() {
                 { label: "비교하는 것", value: `${categories[0]}부터 ${categories.at(-1)}까지 화장품 ${products.length}개의 공개된 전성분` },
                 { label: "시작하기", value: "가입과 설치 없이 바로" },
               ].map(({ label, value }) => (
-                <div key={label} className="border-t-2 border-navy pt-3">
+                <div key={label} className="border-t-2 border-brand pt-3">
                   <dt className="font-bold text-brand">{label}</dt>
                   <dd className="mt-1 text-lg font-bold text-balance break-keep sm:text-xl">{value}</dd>
                 </div>
@@ -186,13 +186,13 @@ export default function AboutPage() {
         <section className="border-t border-line lg:py-20">
           <div className={container}>
             <Stage
-              options={{ products, categories, goals, goalHints, maxGoals, budgets }}
+              options={{ products, categories, goals, maxGoals, budgets }}
               held={{ request: sample, result: held }}
               picked={{ request: RECOMMEND_SAMPLE, result: picked }}
               info={info}
             >
               <ol>
-                <Step title="고민을 고르고" />
+                <Step title="관리 목적을 고르고" />
                 <Step title="화장품을 담으면" />
                 <Step title="안 사도 되는 것을 알려드려요" gap="[--gap:22%]">
                   {held.savings && held.savings.amount > 0 && (
@@ -252,7 +252,7 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="on-navy relative z-10 overflow-x-clip bg-navy text-white">
+        <section className="relative z-10 overflow-x-clip bg-brand-soft">
           <div className={`${container} flex min-h-[calc(100dvh-3.5rem)] flex-col justify-center py-16`}>
             <div className="grid items-center gap-x-20 gap-y-10 lg:grid-cols-2">
               <h2 className="text-4xl leading-[1.2] font-extrabold tracking-tight sm:text-6xl sm:leading-[1.15]">
@@ -275,17 +275,17 @@ export default function AboutPage() {
             </div>
             <Link
               href="/pick"
-              className="group mt-12 flex w-full max-w-xl items-center justify-between gap-4 rounded-lg bg-white py-3 pr-3 pl-6 text-xl font-extrabold text-navy hover:bg-brand-soft sm:py-4 sm:pr-4 sm:pl-8 sm:text-3xl"
+              className="group mt-12 flex w-full max-w-xl items-center justify-between gap-4 rounded-xl bg-brand py-3 pr-3 pl-6 text-xl font-extrabold text-white hover:bg-brand-dark sm:py-4 sm:pr-4 sm:pl-8 sm:text-3xl"
             >
               지금 확인해 보기
-              <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-navy text-white sm:size-16">
+              <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-brand sm:size-16">
                 <Arrow className="about-nudge size-7" />
               </span>
             </Link>
             <Link href="/help" className="mt-4 flex min-h-11 items-center self-start font-bold underline underline-offset-4">
               사용법 보기
             </Link>
-            <p className="mt-10 text-xs leading-relaxed text-line-strong">
+            <p className="mt-10 text-xs leading-relaxed text-ink-sub">
               수업에서 만든 비공식 서비스예요. 공개된 전성분을 바탕으로 한 참고 정보예요.
             </p>
           </div>

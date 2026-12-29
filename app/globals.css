@@ -2,21 +2,43 @@
 
 /* 색 기준은 docs/4-ui/design-principles.md에 있다. 화면에서는 아래 이름만 쓴다. */
 @theme {
-  --font-sans: var(--font-nanum), "Nanum Gothic", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --font-sans: var(--font-noto), "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  /* 굵기를 한 단계씩 낮춰 가볍게 보이게 한다 */
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 700;
 
-  --color-desk: #e6ebf4;
-  --color-soft: #f8fafc;
-  --color-muted: #f1f5f9;
-  --color-ink: #111827;
-  --color-ink-sub: #4b5563;
-  --color-line: #e5e7eb;
-  --color-line-strong: #cbd5e1;
+  --color-desk: #f2f2f2;
+  --color-soft: #fafafa;
+  --color-muted: #f5f5f5;
+  --color-ink: #111111;
+  --color-ink-sub: #666666;
+  --color-line: #ebebeb;
+  --color-line-strong: #d6d6d6;
+  /* 보관해 둔 v1 화면에서만 쓴다 */
   --color-navy: #142238;
 
+  /* 우리 파랑. 큰 버튼, 고른 것, 지금 탭, 누르는 성분 이름에 쓴다 */
   --color-brand: #2a519e;
   --color-brand-dark: #1f3f80;
   --color-brand-soft: #eff4fb;
   --color-brand-line: #c0d1ec;
+
+  /* 직접 그린 그림(app/ui/kind-tile.tsx, app/ui/goal-picker.tsx)의 색 */
+  --color-pic-sky: #b5dcf3;
+  --color-pic-blue: #4a93d9;
+  --color-pic-leaf: #a5dcbd;
+  --color-pic-green: #3c9f73;
+  --color-pic-amber: #e9a23b;
+  --color-pic-brown: #a8621b;
+  --color-pic-yellow: #ffd15c;
+  --color-pic-pink: #f7bcc4;
+  --color-pic-rose: #e27488;
+  --color-pic-cream: #f3e7d3;
+  --color-pic-sand: #cdb48c;
+  --color-pic-violet: #c9bdf0;
+  --color-pic-purple: #8069cc;
+  --color-pic-cap: #3b3f46;
 
   --color-good: #047857;
   --color-good-soft: #ecfdf5;
@@ -39,12 +61,67 @@ body {
   word-break: keep-all;
 }
 
+/* 예산을 고르는 막대(app/ui/budget-slider.tsx). --at은 손잡이 자리(0~1) */
+.budget-range {
+  --fill: calc(9px + (100% - 18px) * var(--at));
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(to right, var(--color-brand) var(--fill), var(--color-line-strong) var(--fill)) center / 100% 4px no-repeat;
+  cursor: pointer;
+  /* 막대를 옆으로 밀 때 화면이 함께 움직이지 않게 한다 */
+  touch-action: pan-y;
+}
+.budget-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--color-brand);
+  box-shadow: 0 0 0 1px var(--color-brand), 0 1px 3px rgb(0 0 0 / 25%);
+}
+.budget-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--color-brand);
+  box-shadow: 0 0 0 1px var(--color-brand), 0 1px 3px rgb(0 0 0 / 25%);
+}
+
+/* 담은 제품이 선반(app/ui/shelf.tsx)에 올라가는 모습 */
+@media (prefers-reduced-motion: no-preference) {
+  .shelf-item {
+    animation: shelf-drop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+@keyframes shelf-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }
 
-/* 남색 바탕에서는 파란 테두리가 잘 안 보여 흰색을 쓴다. 위쪽 막대 안에서 열리는 장바구니 창은 흰 바탕이라 뺀다 */
+/* v1 화면의 남색 바탕에서는 파란 테두리가 잘 안 보여 흰색을 쓴다. 위쪽 막대 안에서 열리는 장바구니 창은 흰 바탕이라 뺀다 */
 .on-navy :is(a, button):not(dialog *):focus-visible {
   outline-color: white;
+}
+
+/* 결과의 육각형(app/ui/radar.tsx). 움직임을 줄인 기기에서는 펼쳐진 모습만 보인다 */
+@media (prefers-reduced-motion: no-preference) {
+  .radar-grow {
+    animation: radar-grow 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+@keyframes radar-grow {
+  from { opacity: 0; transform: scale(0.6); }
 }

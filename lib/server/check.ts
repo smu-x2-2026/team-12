@@ -1,12 +1,15 @@
 // 화면이 보낸 선택을 판정하고, 화면에 보여 줄 값으로 바꾼다. 서버에서만 쓴다.
-import type { CheckRequest, CheckResult, ExtraProduct, NeedlessProduct, ProductDetail, ProductSummary, ResultCard, SwitchProduct } from "../check-types.ts";
+import type { CheckRequest, CheckResult, ExtraProduct, GraphPick, NeedlessProduct, ProductDetail, ProductSummary, ResultCard, SwitchProduct } from "../check-types.ts";
 import { explain } from "../explain.ts";
 import { findCombinations } from "../judge/combinations.ts";
+import { goalLevels, isMore } from "../judge/coverage.ts";
 import { FRAGRANCE_ROLE, readIngredients } from "../judge/ingredients.ts";
-import { ENOUGH_OTHER_KIND, isComparable, judge, listOwnedIngredients, type JudgedProduct, type Verdict } from "../judge/overlap.ts";
+import { ENOUGH_OTHER_KIND, findOwnedForGoals, isComparable, judge, listOwnedIngredients, type JudgedProduct, type Verdict } from "../judge/overlap.ts";
 import { findExtras, findNeedless, findSwitches, recommend } from "../judge/recommend.ts";
 import { loadCombinations } from "./combinations.ts";
+import { getMarketInfo } from "./glowpick.ts";
 import { loadJudgeData, type CatalogProduct } from "./judge-data.ts";
+import { getProductAbout } from "./product-about.ts";
 
 const VERDICT_ORDER: Verdict[] = ["추천", "더 확인", "비교 못 함", "보류"];
 
@@ -30,6 +33,8 @@ function summarize(p: CatalogProduct): ProductSummary {
     status: p.ingredient_status,
     hasFragrance: readProduct(p).some((i) => i.role === FRAGRANCE_ROLE),
     mainIngredients: listOwnedIngredients([p.id], loadJudgeData()).map(({ name }) => name),
+    market: getMarketInfo(p.id),
+    about: getProductAbout(p.id),
   };
   summaries.set(p, summary);
   return summary;
@@ -37,14 +42,16 @@ function summarize(p: CatalogProduct): ProductSummary {
 
 export function getPickOptions() {
   const data = loadJudgeData();
+  // 비교할 수 없는 제품은 담아도 결과가 나오지 않으므로 처음부터 보여 주지 않는다
+  const products = data.products.filter((p) => isComparable(p, data)).map(summarize);
   return {
-    // 비교할 수 없는 제품은 담아도 결과가 나오지 않으므로 처음부터 보여 주지 않는다
-    products: data.products.filter((p) => isComparable(p, data)).map(summarize),
+    products,
+    // 많이 알려진 브랜드를 먼저, 나머지는 제품 데이터에 적힌 순서로 둔다
+    brands: [...new Set([...data.brandOrder, ...products.map((p) => p.brand)])],
     // 검색했을 때 "없는 제품"이라고 잘못 알리지 않으려고 이름만 보낸다
     hiddenProducts: data.products.filter((p) => !isComparable(p, data)).map(({ brand, name }) => ({ brand, name })),
     categories: data.categories,
     goals: Object.keys(data.goalRoles),
-    goalHints: data.goalHints,
     maxGoals: data.goalWeights.length,
     budgets: data.budgetOptions,
     practiceIds: data.practiceIds,
@@ -82,6 +89,42 @@ export function parseRequest(input: unknown): CheckRequest {
 }
 
 export function check(request: CheckRequest): CheckResult {
+  const result = compare(request);
+  return { ...result, graph: toGraph(result, request) };
+}
+
+type Compared = Omit<CheckResult, "graph">;
+
+/** 맨 위에서 추천할 제품을 고른다. 새로 추천한 것, 없으면 하나 더 산다면, 그것도 없으면 바꿀 제품이다 */
+function toGraph({ cards, extras, switches }: Compared, { ownedIds }: CheckRequest): CheckResult["graph"] {
+  const data = loadJudgeData();
+  const goals = Object.keys(data.goalRoles);
+  const mine = ownedIds.length > 0 ? goalLevels(ownedIds, data) : null;
+  const kinds = new Set(data.products.filter((p) => ownedIds.includes(p.id)).map((p) => p.category));
+  const toPick = (kind: GraphPick["kind"], { id, category }: ProductSummary, added: string[]): GraphPick => {
+    const levels = goalLevels([id], data);
+    const gained = goals.filter((_, i) => (mine ? isMore(levels[i], mine[i]) : levels[i] === "있음"));
+    return {
+      id,
+      kind,
+      levels,
+      gained,
+      // 육각형에서 튀어나온 까닭이 되는 성분을 먼저 적는다. 쓰던 것에 조금 있던 성분도 여기에 들어간다
+      added: [...new Set([...(gained.length > 0 ? findOwnedForGoals([id], gained, data) : []), ...added])],
+      newKind: mine !== null && !kinds.has(category),
+    };
+  };
+  const recommended = cards.filter(({ verdict }) => verdict === "추천");
+  const picks =
+    recommended.length > 0
+      ? recommended.map((card) => toPick("추천", card, card.comparison?.added.flatMap(({ ingredients }) => ingredients) ?? []))
+      : extras.length > 0
+        ? extras.map((extra) => toPick("하나 더", extra, extra.added))
+        : switches.map((change) => toPick("바꾸기", change, change.added));
+  return { goals, mine, picks };
+}
+
+function compare(request: CheckRequest): Compared {
   const data = loadJudgeData();
   const find = (id: string) => data.products.find((p) => p.id === id) as CatalogProduct;
   const toName = (id: string) => `${find(id).brand} ${find(id).name}`;
@@ -166,7 +209,7 @@ export function check(request: CheckRequest): CheckResult {
     return { switches, extras, needless: needless.filter(({ id }) => !shown.includes(id)) };
   };
 
-  const recommendFrom = (leftOut: CheckResult["leftOut"]): CheckResult => {
+  const recommendFrom = (leftOut: CheckResult["leftOut"]): Compared => {
     const result = recommend(request, data);
     return {
       mode: "추천",

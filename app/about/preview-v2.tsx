@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import type { CheckRequest, CheckResult, IngredientInfo } from "@/lib/check-types";
+import { resultTitle } from "@/lib/explain";
 import { formatWon } from "@/lib/format";
 import { IngredientInfoProvider } from "../ui/ingredient-name";
 import { SampleTag } from "./parts";
@@ -11,7 +12,7 @@ import { offsetIn } from "./stage-v2";
 
 export type PreviewExample = {
   title: string;
-  /** 고민, 쓰던 것, 사려는 것 */
+  /** 관리 목적, 쓰던 것, 사려는 것 */
   facts: { label: string; value: string }[];
   request: CheckRequest;
   result: CheckResult;
@@ -26,7 +27,7 @@ export function Preview({ examples, info }: { examples: PreviewExample[]; info: 
 
   useLayoutEffect(() => {
     const scroll = phoneRef.current?.querySelector<HTMLElement>('[data-demo="scroll"]');
-    const more = scroll?.querySelector<HTMLElement>('[data-demo="more"]');
+    const more = scroll?.querySelector<HTMLElement>('[data-demo="chart"]') ?? scroll?.querySelector<HTMLElement>('[data-demo="more"]');
     if (scroll && more) scroll.style.transform = down ? `translateY(${-offsetIn(more, scroll).y}px)` : "";
   }, [picked, down]);
 
@@ -42,7 +43,7 @@ export function Preview({ examples, info }: { examples: PreviewExample[]; info: 
             {examples.map(({ title }, i) => (
               <label
                 key={title}
-                className="flex min-h-14 cursor-pointer items-center justify-center rounded-lg border border-line-strong px-2 py-2 text-center text-sm font-bold text-balance break-keep hover:bg-brand-soft has-checked:border-brand has-checked:bg-brand has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand sm:text-base"
+                className="flex min-h-14 cursor-pointer items-center justify-center rounded-xl border border-line-strong px-2 py-2 text-center text-sm font-semibold text-ink-sub text-balance break-keep hover:border-brand has-checked:border-brand has-checked:font-bold has-checked:text-brand has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand sm:text-base"
               >
                 <input
                   type="radio"
@@ -71,7 +72,7 @@ export function Preview({ examples, info }: { examples: PreviewExample[]; info: 
           <SampleTag />
         </div>
         <p role="status" className="sr-only">
-          결과: {result.headline}
+          결과: {resultTitle(result)}
           {result.savings && `. 아낄 돈 ${formatWon(result.savings.amount)}`}
         </p>
       </div>

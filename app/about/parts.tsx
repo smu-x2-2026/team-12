@@ -4,15 +4,15 @@ import type { ReactNode } from "react";
 /** 소개 페이지의 가로 폭. 장면마다 같은 자리에서 글이 시작한다 */
 export const container = "mx-auto w-full max-w-5xl px-5 sm:px-8";
 
-/** 글자와 동그란 화살표. 남색 바탕에서 앱으로 이어지는 곳에 쓴다 */
+/** 글자와 동그란 화살표. 앱으로 이어지는 곳에 쓴다 */
 export function ArrowLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link
       href={href}
-      className="group inline-flex min-h-14 items-center gap-4 rounded-lg bg-white pr-2 pl-5 text-lg font-bold text-navy hover:bg-brand-soft"
+      className="group inline-flex min-h-14 items-center gap-4 rounded-xl bg-brand pr-2 pl-5 text-lg font-bold text-white hover:bg-brand-dark"
     >
       {children}
-      <span className="flex size-10 items-center justify-center rounded-full bg-navy text-white">
+      <span className="flex size-10 items-center justify-center rounded-full bg-white text-brand">
         <Arrow className="size-5 transition-transform group-hover:translate-x-0.5" />
       </span>
     </Link>

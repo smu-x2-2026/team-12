@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { OverlapMark } from "../ui/app-frame";
 
 type Props = {
-  /** 화면 맨 아래 바탕. 표지는 남색이고 나머지는 흰색이다 */
+  /** 화면 맨 위와 맨 아래 바탕. navy는 보관해 둔 v1의 표지만 쓴다 */
   bottom?: "navy" | "white";
   className?: string;
   children: ReactNode;
@@ -27,23 +27,23 @@ export function Phone({ bottom = "white", className = "", children }: Props) {
       <span className={`${sideButton} top-[294px] -left-[3px] h-[62px] rounded-l-[3px]`} />
       <span className={`${sideButton} top-[262px] -right-[3px] h-[98px] rounded-r-[3px]`} />
 
-      <div className="about-face absolute inset-0 flex [transform:rotateY(180deg)_translateZ(9px)] items-center justify-center rounded-[64px] border-[4px] border-line-strong bg-navy shadow-2xl shadow-navy/30">
+      <div className="about-face absolute inset-0 flex [transform:rotateY(180deg)_translateZ(9px)] items-center justify-center rounded-[64px] border-[4px] border-line-strong bg-brand-soft shadow-2xl shadow-ink/20">
         <OverlapMark className="w-36" />
       </div>
-      <div className="about-face relative [transform:translateZ(9px)] rounded-[64px] bg-linear-to-br from-line-strong via-white to-line-strong p-[4px] shadow-2xl ring-1 shadow-navy/30 ring-ink/20">
+      <div className="about-face relative [transform:translateZ(9px)] rounded-[64px] bg-linear-to-br from-line-strong via-white to-line-strong p-[4px] shadow-2xl ring-1 shadow-ink/20 ring-ink/20">
         <div className="rounded-[60px] bg-ink p-[11px]">
           <div className="relative flex h-[812px] w-[375px] flex-col overflow-hidden rounded-[49px] bg-white">
-            <div className="flex h-[54px] shrink-0 items-end justify-between bg-navy px-9 pb-[11px] text-white">
+            <div className={`flex h-[54px] shrink-0 items-end justify-between px-9 pb-[11px] ${bottom === "navy" ? "bg-navy text-white" : "bg-white"}`}>
               <span className="text-[17px] leading-none font-bold tracking-tight">9:41</span>
               <span className="flex items-center gap-[7px]">
                 <span className="flex items-end gap-[2px]">
-                  <span className="h-[5px] w-[3px] rounded-[1px] bg-white" />
-                  <span className="h-[7px] w-[3px] rounded-[1px] bg-white" />
-                  <span className="h-[9px] w-[3px] rounded-[1px] bg-white" />
-                  <span className="h-[11px] w-[3px] rounded-[1px] bg-white" />
+                  <span className="h-[5px] w-[3px] rounded-[1px] bg-current" />
+                  <span className="h-[7px] w-[3px] rounded-[1px] bg-current" />
+                  <span className="h-[9px] w-[3px] rounded-[1px] bg-current" />
+                  <span className="h-[11px] w-[3px] rounded-[1px] bg-current" />
                 </span>
-                <span className="flex h-[13px] w-[26px] rounded-[4px] border border-white/50 p-[1.5px]">
-                  <span className="flex-1 rounded-[2px] bg-white" />
+                <span className="flex h-[13px] w-[26px] rounded-[4px] border border-current/50 p-[1.5px]">
+                  <span className="flex-1 rounded-[2px] bg-current" />
                 </span>
               </span>
             </div>

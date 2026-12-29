@@ -25,10 +25,10 @@ export function IngredientName({ name }: { name: string }) {
           <span className="text-[0.85em] font-semibold whitespace-nowrap">({info.goodFor.join("·")})</span>
         </>
       }
-      className="-my-2 py-2 text-left font-[inherit] wrap-anywhere whitespace-normal text-brand hover:text-brand-dark hover:underline"
+      className="relative z-1 -my-1 py-1 text-left font-[inherit] wrap-anywhere whitespace-normal text-brand hover:text-brand-dark hover:underline"
     >
       <p className="text-lg font-extrabold">{name}</p>
-      <p className="mt-1 font-bold text-brand-dark">{info.goodFor.join(", ")} 고민에 써요</p>
+      <p className="mt-1 font-bold">{info.goodFor.join(", ")} 관리에 써요</p>
       <p className="mt-2 leading-relaxed">{info.summary}</p>
       <details className="mt-1">
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">연구 내용 보기</summary>
@@ -40,7 +40,7 @@ export function IngredientName({ name }: { name: string }) {
               href={url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-11 items-center text-sm font-bold text-brand-dark underline underline-offset-4"
+              className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4"
             >
               출처{info.sources.length > 1 && ` ${i + 1}`}(새 창)
             </a>

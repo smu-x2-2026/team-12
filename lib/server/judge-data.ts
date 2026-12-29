@@ -17,9 +17,10 @@ export type ServerData = Omit<RecommendData, "products"> & {
   products: CatalogProduct[];
   /** 담기 화면에서 고르는 제품 종류 */
   categories: string[];
+  /** 담기 화면에서 먼저 보여 줄 브랜드 */
+  brandOrder: string[];
+  /** 고를 수 있는 예산. 작은 값부터 같은 간격이다 */
   budgetOptions: number[];
-  /** 관리 목적 아래에 보여 주는 쉬운 설명 */
-  goalHints: Record<string, string>;
   /** 사용법에서 골라 보는 제품 */
   practiceIds: string[];
   sample: { ownedIds: string[]; wantedIds: string[]; goals: string[] };
@@ -32,6 +33,7 @@ export function loadJudgeData(): ServerData {
   const products = JSON.parse(readFileSync(join(process.cwd(), "data", "products.json"), "utf8"));
   const dictionary = JSON.parse(readFileSync(join(process.cwd(), "data", "ingredients.json"), "utf8"));
   const rules = JSON.parse(readFileSync(join(process.cwd(), "data", "rules.json"), "utf8"));
+  const { min, max, step } = rules.budget_range;
   cached = {
     products: products.products,
     index: buildIngredientIndex(dictionary.ingredients),
@@ -50,8 +52,8 @@ export function loadJudgeData(): ServerData {
     extraMax: rules.extra_max,
     switchMax: rules.switch_max,
     categories: rules.categories,
-    budgetOptions: rules.budget_options,
-    goalHints: rules.goal_hints,
+    brandOrder: rules.brand_order,
+    budgetOptions: Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step),
     practiceIds: rules.practice_ids,
     sample: {
       ownedIds: rules.sample.owned_ids,

@@ -5,10 +5,11 @@ import type { CheckRequest, ProductSummary } from "@/lib/check-types";
 import { formatGoals, formatWon } from "@/lib/format";
 import { Icon, secondaryButton } from "./app-frame";
 import { Brand, Price, ProductName } from "./product-info";
+import { WithPhoto } from "./product-photo";
 import { useSaveBlocked } from "./saved-store";
 
 const countOf = (request: CheckRequest) => request.ownedIds.length + request.wantedIds.length;
-const markClass = "relative -mr-2 flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-white/10";
+const markClass = "relative -mr-2 flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-muted";
 
 function CartMark({ count }: { count: number }) {
   return (
@@ -63,7 +64,7 @@ export function CartButton({ products, request, isSample, onChange }: Props) {
         onClose={() => setCleared(null)}
         // 바깥의 어두운 곳을 누르면 닫는다
         onClick={(event) => event.target === event.currentTarget && close()}
-        className="mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-lg overflow-hidden rounded-t-2xl bg-white p-0 text-ink backdrop:bg-navy/60 sm:mb-auto sm:rounded-2xl"
+        className="mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-lg overflow-hidden rounded-t-2xl bg-white p-0 text-ink backdrop:bg-black/40 sm:mb-auto sm:rounded-2xl"
       >
         <div className="flex max-h-[85dvh] flex-col">
           <div className="flex items-center justify-between border-b border-line px-5 py-2">
@@ -112,18 +113,19 @@ export function CartButton({ products, request, isSample, onChange }: Props) {
                   </h3>
                   <ul className="mt-2 divide-y divide-line border-y border-line">
                     {items.map((product) => (
-                      <li key={product.id} className="flex items-center justify-between gap-3 py-4">
-                        <div className="min-w-0 space-y-1">
+                      <li key={product.id} className="relative flex items-center justify-between gap-3 py-4">
+                        <WithPhoto product={product}>
                           <Brand product={product} />
                           <ProductName product={product} />
                           <Price product={product} />
-                        </div>
+                        </WithPhoto>
+                        {/* 담기 목록처럼 누르는 자리를 줄 전체로 넓힌다. 이름과 사진은 그 위에서 따로 눌린다 */}
                         {onChange && (
                           <button
                             type="button"
                             aria-label={`${product.brand} ${product.name}, ${title}에서 빼기`}
                             onClick={() => onChange({ ...request, [key]: request[key].filter((id) => id !== product.id) })}
-                            className="min-h-11 shrink-0 rounded-lg border border-line-strong px-3 text-sm font-bold text-ink-sub hover:border-bad hover:text-bad"
+                            className="min-h-11 shrink-0 rounded-lg border border-line-strong px-3 text-sm font-bold text-ink-sub after:absolute after:inset-0 after:rounded-lg hover:border-bad hover:text-bad active:after:bg-ink/5"
                           >
                             빼기
                           </button>

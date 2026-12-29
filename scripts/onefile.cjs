@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'); const root = process.cwd();
 const ts = require(path.join(root, 'node_modules/typescript'));
 const mods = {}, rel = f => path.relative(root, f).replaceAll('\\', '/');
 const virtual = {
-  'node:fs': `const D=${JSON.stringify(Object.fromEntries(['products', 'ingredients', 'rules'].map(n => [n + '.json', JSON.stringify(JSON.parse(fs.readFileSync(`data/${n}.json`, 'utf8')))])))};exports.readFileSync=p=>{const k=p.split('/').pop();if(!(k in D))throw Error(k);return D[k]};`,
+  'node:fs': `const D=${JSON.stringify(Object.fromEntries(['products', 'ingredients', 'rules', 'glowpick', 'product-about'].map(n => [n + '.json', JSON.stringify(JSON.parse(fs.readFileSync(`data/${n}.json`, 'utf8')))])))};exports.readFileSync=p=>{const k=p.split('/').pop();if(!(k in D))throw Error(k);return D[k]};`,
   'node:path': `exports.join=(...a)=>a.join('/');`,
   'next/link': `const R=require('react');exports.__esModule=true;exports.default=({href,...p})=>R.createElement('a',{href:'#'+href,...p});`,
   entry: `const R=require('react'),{createRoot}=require('react-dom/client');const Home=require('@/app/page').default,Pick=require('@/app/pick/page').default,Help=require('@/app/help/page').default;

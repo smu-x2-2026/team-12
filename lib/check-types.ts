@@ -1,10 +1,25 @@
 // 화면과 서버가 주고받는 값의 모양. 화면에서도 쓰므로 데이터를 읽지 않는다.
 import type { FoundCombination } from "./judge/combinations.ts";
+import type { Level } from "./judge/coverage.ts";
 import type { GoalGap } from "./judge/recommend.ts";
 import type { Comparison, Product, Rule, Savings, Verdict } from "./judge/overlap.ts";
 
 /** 비교할 수 없어 목록에서 뺀 제품. 찾았을 때 까닭을 알리려고 이름만 쓴다 */
 export type HiddenProduct = { brand: string; name: string };
+
+/** 글로우픽(없으면 브랜드 공식몰)에서 확인한 정보. 보여 주기만 하고 계산에는 쓰지 않는다 */
+export type MarketInfo = {
+  source: string;
+  url: string;
+  /** 사진을 끄면 null */
+  imageUrl: string | null;
+  price: number;
+  /** 이 가격의 용량. 앱의 제품과 다를 수 있다 */
+  volume: string;
+  ingredients: string[];
+  note: string | null;
+  checkedAt: string;
+};
 
 /** 담기 화면에 필요한 제품 정보 */
 export type ProductSummary = {
@@ -20,11 +35,15 @@ export type ProductSummary = {
   hasFragrance: boolean;
   /** 비교할 때 보는 주요 성분. 찾지 못했으면 비어 있다 */
   mainIngredients: string[];
+  /** 글로우픽에서 확인한 사진, 가격, 전성분. 조사하지 않았으면 null */
+  market: MarketInfo | null;
+  /** 이름을 누르면 나오는 짧은 설명. 없으면 이름을 누를 수 없다 */
+  about: string | null;
 };
 
 /** 성분을 누르면 나오는 짧은 설명 */
 export type IngredientInfo = {
-  /** 이 성분을 쓰는 피부 고민 */
+  /** 이 성분을 쓰는 관리 목적 */
   goodFor: string[];
   summary: string;
   evidence: string;
@@ -102,7 +121,29 @@ export type ExtraProduct = ProductDetail & {
   newKind: boolean;
 };
 
+/** 결과 맨 위에서 추천하고 육각형으로 보여 주는 제품 */
+export type GraphPick = {
+  id: string;
+  /** 새로 추천, 살 것이 없을 때 하나 더, 쓰던 것과 바꾸기 */
+  kind: "추천" | "하나 더" | "바꾸기";
+  /** 이 제품에 성분이 있는 정도. graph.goals와 순서가 같다 */
+  levels: Level[];
+  /** 내 화장품보다 성분이 더 있는 목적. 쓰던 것이 없으면 성분이 있는 목적 */
+  gained: string[];
+  /** 더해지는 성분. gained에 해당하는 성분이 먼저 나온다 */
+  added: string[];
+  /** 쓰던 것에 없는 종류인지 */
+  newKind: boolean;
+};
+
 export type CheckResult = {
+  /** 결과 맨 위의 추천 제품과 육각형. 판정한 뒤에 만들고, 판정에는 쓰지 않는다 */
+  graph: {
+    goals: string[];
+    /** 쓰던 것이 없으면 null */
+    mine: Level[] | null;
+    picks: GraphPick[];
+  };
   mode: "판정" | "추천";
   enough: boolean;
   headline: string;

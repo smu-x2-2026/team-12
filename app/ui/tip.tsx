@@ -75,7 +75,7 @@ export function Tip({ label, trigger, triggerLabel, className, children }: Props
         aria-label={label}
         onBeforeToggle={(event) => event.newState === "open" && place()}
         onToggle={(event) => setOpen(event.newState === "open")}
-        className="fixed right-auto m-0 overflow-y-auto rounded-lg border-2 border-navy bg-white p-4 text-left text-base font-normal whitespace-normal text-ink"
+        className="fixed right-auto m-0 overflow-y-auto rounded-xl border border-line-strong bg-white p-4 shadow-lg text-left text-base font-normal whitespace-normal text-ink"
       >
         <button
           type="button"

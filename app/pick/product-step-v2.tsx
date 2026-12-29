@@ -1,25 +1,33 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { CheckRequest, HiddenProduct, ProductSummary } from "@/lib/check-types";
 import { searchProducts } from "@/lib/search";
-import { Icon } from "../ui/app-frame";
+import { Icon, optionOff, optionOn, secondaryButton } from "../ui/app-frame";
 import { Brand, IngredientNotice, Price, ProductName } from "../ui/product-info";
 import { IngredientNames } from "../ui/ingredient-name";
-import { ChipSlider } from "./brand-slider";
+import { KindTile } from "../ui/kind-tile";
+import { MarketInfo } from "../ui/market-info";
+import { ProductPhoto } from "../ui/product-photo";
+import { BrandPicker } from "./brand-slider";
+import { TAB_TITLE as LIST_TITLE } from "./pick-tabs";
 
 export type ListKey = "ownedIds" | "wantedIds";
-
-export const LIST_TITLE = { ownedIds: "쓰던 것", wantedIds: "사려는 것" } as const;
 
 type Props = {
   listKey: ListKey;
   products: ProductSummary[];
+  /** 보여 줄 순서대로 적은 브랜드 */
+  brands: string[];
   hiddenProducts: HiddenProduct[];
   categories: string[];
   request: CheckRequest;
   onChange: (request: CheckRequest) => void;
+  /** 검색칸 옆의 ? */
+  help: ReactNode;
 };
 
 const HIDDEN_SHOWN = 3;
+/** 한 번에 보여 주는 제품 수. 더 보기를 누를 때마다 이만큼 더 나온다 */
+const PAGE = 20;
 
 /** 찾은 제품을 목록에서 왜 뺐는지 알린다 */
 function hiddenText(hidden: HiddenProduct[]): string {
@@ -29,11 +37,12 @@ function hiddenText(hidden: HiddenProduct[]): string {
 }
 
 /** 목록에서 제품을 찾아 담는 단계. 쓰던 것과 사려는 것에 똑같이 쓴다 */
-export function ProductStep({ listKey, products: all, hiddenProducts, categories: allCategories, request, onChange }: Props) {
+export function ProductStep({ listKey, products: all, brands: allBrands, hiddenProducts, categories: allCategories, request, onChange, help }: Props) {
   const [query, setQuery] = useState("");
   const [brand, setBrand] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [shown, setShown] = useState(PAGE);
 
   const title = LIST_TITLE[listKey];
   const otherKey = listKey === "ownedIds" ? "wantedIds" : "ownedIds";
@@ -42,7 +51,9 @@ export function ProductStep({ listKey, products: all, hiddenProducts, categories
   const kinds = listKey === "wantedIds" ? (request.categories ?? []) : [];
   const products = kinds.length > 0 ? all.filter((p) => kinds.includes(p.category)) : all;
   const categories = kinds.length > 0 ? kinds : allCategories;
-  const brands = [...new Set(products.map((p) => p.brand))];
+  const brands = allBrands
+    .map((name) => ({ name, count: products.filter((p) => p.brand === name).length }))
+    .filter(({ count }) => count > 0);
   const searching = query.trim() !== "";
   // 향료는 새로 살 것에서만 뺀다. 쓰던 것은 향료가 있어도 담아야 비교할 수 있다
   const hidesFragrance = listKey === "wantedIds" && request.avoidFragrance;
@@ -74,7 +85,8 @@ export function ProductStep({ listKey, products: all, hiddenProducts, categories
 
   return (
     <>
-      <div className="relative">
+      <div className="-mr-2 flex items-center gap-1">
+      <div className="relative flex-1">
         <Icon name="search" className="pointer-events-none absolute top-3.5 left-3.5 size-5 text-ink-sub" />
         <input
           type="search"
@@ -84,6 +96,7 @@ export function ProductStep({ listKey, products: all, hiddenProducts, categories
             setQuery(event.target.value);
             setBrand(null);
             setCategory(null);
+            setShown(PAGE);
             setMessage("");
           }}
           onKeyDown={(event) => {
@@ -92,49 +105,67 @@ export function ProductStep({ listKey, products: all, hiddenProducts, categories
           }}
           placeholder="브랜드나 제품 이름"
           autoComplete="off"
-          className="min-h-12 w-full rounded-lg border border-brand-line bg-brand-soft pr-3 pl-11 text-base placeholder:text-ink-sub"
+          className="min-h-12 w-full rounded-xl bg-muted pr-3 pl-11 text-base placeholder:text-sm placeholder:text-ink-sub"
         />
+      </div>
+      {help}
       </div>
 
       {categories.length > 1 && (
-        <ChipSlider
-          label="종류"
-          options={categories}
-          picked={searching ? undefined : category}
-          onPick={(name) => {
-            setCategory(name);
-            setQuery("");
-            setMessage("");
-          }}
-        />
+        // 휴대폰에서는 두 줄로 두어 옆으로 밀지 않아도 모두 보인다
+        <div role="group" aria-label="종류" className="mt-3 mb-1 grid grid-cols-4 gap-2 md:grid-cols-7">
+          {[null, ...categories].map((name) => {
+            const picked = !searching && category === name;
+            return (
+              <button
+                key={name ?? "all"}
+                type="button"
+                aria-pressed={picked}
+                onClick={() => {
+                  setCategory(name);
+                  setShown(PAGE);
+                  setQuery("");
+                  setMessage("");
+                }}
+                className="group flex flex-col rounded-lg *:w-full"
+              >
+                <KindTile name={name} on={picked} size="md" />
+              </button>
+            );
+          })}
+        </div>
       )}
-      <ChipSlider
-        label="브랜드"
-        options={brands}
+      <BrandPicker
+        brands={brands}
         picked={searching ? undefined : brand}
         onPick={(name) => {
           setBrand(name);
+          setShown(PAGE);
           setQuery("");
           setMessage("");
         }}
       />
 
-      {listKey === "wantedIds" && (
-        <label className="mt-1 flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm font-semibold text-ink-sub">
-          <input
-            type="checkbox"
-            checked={request.avoidFragrance}
-            onChange={(event) => {
-              setMessage("");
-              onChange({ ...request, avoidFragrance: event.target.checked });
-            }}
-            className="size-5 accent-brand"
-          />
-          향료 있는 제품 빼기
-        </label>
-      )}
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <p className="text-[13px] font-bold">제품 {found.length}개</p>
+        {listKey === "wantedIds" && (
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[13px] font-semibold text-ink-sub">
+            <input
+              type="checkbox"
+              checked={request.avoidFragrance}
+              onChange={(event) => {
+                setMessage("");
+                onChange({ ...request, avoidFragrance: event.target.checked });
+              }}
+              className="size-5 accent-brand"
+            />
+            향료 있는 제품 빼기
+          </label>
+        )}
+      </div>
 
-      <p role="status" className={message ? "mt-2 rounded-lg bg-good-soft px-3 py-2 text-sm font-semibold text-good" : "sr-only"}>
+      {/* 담은 것은 아래 버튼 위에 바로 보이므로 이 글은 화면 낭독기만 읽는다 */}
+      <p role="status" className="sr-only">
         {message || (searching ? `제품 ${found.length}개를 찾았어요` : "")}
       </p>
 
@@ -144,8 +175,8 @@ export function ProductStep({ listKey, products: all, hiddenProducts, categories
           <p className="mt-1 text-sm text-ink-sub">{emptyNotice().text}</p>
         </div>
       ) : (
-        <ul className="mt-2 max-h-96 divide-y divide-line overflow-y-auto border-y border-line">
-          {found.map((product) => (
+        <ul className="divide-y divide-line border-y border-line">
+          {found.slice(0, shown).map((product) => (
             <PickRow
               key={product.id}
               product={product}
@@ -157,37 +188,12 @@ export function ProductStep({ listKey, products: all, hiddenProducts, categories
           ))}
         </ul>
       )}
-      {found.length > 0 && hidden.length > 0 && <p className="mt-2 text-sm text-ink-sub">{hiddenText(hidden)}</p>}
-
-      {ids.length > 0 && (
-        <div className="mt-4">
-          <h2 className="text-sm font-bold">
-            담은 {title} {ids.length}개
-          </h2>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {all
-              .filter((p) => ids.includes(p.id))
-              .map((product) => (
-                <li
-                  key={product.id}
-                  className="flex max-w-full items-center rounded-lg border border-line-strong bg-white pl-3 text-sm font-semibold"
-                >
-                  <span className="min-w-0 truncate">
-                    {product.brand} {product.name}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`${product.brand} ${product.name}, ${title}에서 빼기`}
-                    onClick={() => toggle(product)}
-                    className="size-11 shrink-0 rounded-lg text-lg"
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-          </ul>
-        </div>
+      {found.length > shown && (
+        <button type="button" onClick={() => setShown(shown + PAGE)} className={`${secondaryButton} mt-4 w-full`}>
+          제품 {found.length - shown}개 더 보기
+        </button>
       )}
+      {found.length > 0 && hidden.length > 0 && <p className="mt-2 text-sm text-ink-sub">{hiddenText(hidden)}</p>}
     </>
   );
 }
@@ -203,31 +209,29 @@ type RowProps = {
 
 function PickRow({ product, title, picked, alsoIn, onToggle }: RowProps) {
   return (
-    <li>
-      <button
-        type="button"
-        aria-pressed={picked}
-        aria-label={`${product.brand} ${product.name}, ${title}에 담기`}
-        onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 pt-4 pr-2 pb-1 text-left -outline-offset-2"
-      >
-        <span className="min-w-0 space-y-1">
+    <li className="relative">
+      <div className="flex items-center justify-between gap-3 pt-3 pr-2 pb-0.5">
+        <ProductPhoto product={product} />
+        <span className="min-w-0 flex-1 space-y-0.5">
           <Brand product={product} />
           <ProductName product={product} />
           <Price product={product} />
           <IngredientNotice product={product} />
           {alsoIn && <span className="block text-xs font-bold text-brand-dark">{alsoIn}에도 담음</span>}
         </span>
-        <span
-          className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-sm font-bold ${
-            picked ? "border-brand bg-brand text-white" : "border-line-strong bg-white text-ink"
-          }`}
+        {/* 누르는 자리를 줄 전체로 넓혀 어디를 눌러도 담기게 한다. 제품 이름, 사진, 성분 이름, 전성분은 그 위에 올려 저마다 따로 눌린다 */}
+        <button
+          type="button"
+          aria-pressed={picked}
+          aria-label={`${product.brand} ${product.name}, ${title}에 담기`}
+          onClick={onToggle}
+          className={`flex shrink-0 items-center gap-1 rounded-lg border px-3 py-2 text-sm after:absolute after:inset-0 after:rounded-lg active:after:bg-ink/5 ${picked ? optionOn : optionOff}`}
         >
           {picked ? "담음" : "담기"}
-        </span>
-      </button>
+        </button>
+      </div>
       {/* 성분 이름을 누르면 설명이 나와야 해서 담기 버튼 밖에 둔다 */}
-      <div className="pr-2 pb-4 text-sm leading-loose">
+      <div className="pr-2 pb-3 text-[13px] leading-loose">
         <span className="font-semibold text-ink-sub">주요 성분</span>{" "}
         {product.mainIngredients.length > 0 ? (
           <strong>
@@ -236,6 +240,7 @@ function PickRow({ product, title, picked, alsoIn, onToggle }: RowProps) {
         ) : (
           <span className="text-ink-sub">비교할 주요 성분을 찾지 못했어요</span>
         )}
+        <MarketInfo product={product} />
       </div>
     </li>
   );
