@@ -134,7 +134,7 @@ npm run build
 node scripts/onefile.cjs
 ```
 
-2026-12-29에 `feat/more-products`에서 테스트 123개, lint, build가 모두 통과했다. `prototype/`의 한 파일 버전은 제품 10개일 때 그대로다. 글꼴을 인터넷에서 받으므로 `build`에는 인터넷이 필요하다.
+2026-12-29에 `feat/more-products`에서 테스트 125개, lint, build가 모두 통과했다. `prototype/`의 한 파일 버전은 제품 10개일 때 그대로다. 글꼴을 인터넷에서 받으므로 `build`에는 인터넷이 필요하다.
 
 ## 6. 제품 100개
 

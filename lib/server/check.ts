@@ -121,6 +121,13 @@ export function check(request: CheckRequest): CheckResult {
     };
   };
 
+  const ownedKinds = [...new Set(request.ownedIds.map((id) => find(id).category ?? ""))].filter(Boolean);
+  /** 성분만 겹치고 종류는 다른 제품. 토너가 크림을 대신하지는 못하므로 따로 알린다 */
+  const otherKindFrom = ({ productId, verdict, rule }: JudgedProduct) =>
+    verdict === "보류" && (rule === "역할 겹침" || rule === "이미 있는 역할") && !ownedKinds.includes(find(productId).category ?? "")
+      ? ownedKinds
+      : [];
+
   const toCard = (item: JudgedProduct, chooseOneWith: string[] = []): ResultCard => ({
     ...toDetail(item.productId),
     verdict: item.verdict,
@@ -130,6 +137,7 @@ export function check(request: CheckRequest): CheckResult {
     blockedBy: item.blockedBy.map(toName),
     chooseOneWith: chooseOneWith.map(toName),
     comparison: item.comparison,
+    otherKindFrom: otherKindFrom(item),
     combinations: combinationsOf(item),
   });
 

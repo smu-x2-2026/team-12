@@ -235,8 +235,6 @@ export function ResultScreen({ result, request, info }: ResultScreenProps) {
         {/* 앱의 결과 화면과 같은 부품이다. 휴대폰 모형은 누를 수 없다 */}
         <div data-demo="more">
           <Needless result={result} heldCount={cards.filter((card) => card.verdict === "보류").length} />
-          <Switches items={result.switches} />
-          <Extras items={result.extras} enough={result.enough} />
         </div>
         <ul data-demo="cards" className="divide-y divide-line">
           {cards.map((card) => (
@@ -254,6 +252,8 @@ export function ResultScreen({ result, request, info }: ResultScreenProps) {
             </li>
           ))}
         </ul>
+        <Switches items={result.switches} />
+        <Extras items={result.extras} enough={result.enough} />
         {info && <InfoBox {...info} />}
         </div>
       </div>
@@ -313,7 +313,7 @@ function Summary({ result, request }: { result: CheckResult; request: CheckReque
 }
 
 function Why({ card, goals, hasOwned }: { card: ResultCard; goals: string[]; hasOwned: boolean }) {
-  const { title, ingredients, text } = explain(card, goals, hasOwned);
+  const { title, ingredients, text, kindNote } = explain(card, goals, hasOwned);
   if (ingredients.length === 0) {
     return (
       <div className="mt-3">
@@ -330,6 +330,7 @@ function Why({ card, goals, hasOwned }: { card: ResultCard; goals: string[]; has
         <IngredientRows names={ingredients} label={isNew ? "새로 더해짐" : "이미 있음"} tone={isNew ? "new" : "have"} />
       </div>
       <p className="mt-2">{text}</p>
+      {kindNote && <p className="mt-2 rounded-lg bg-brand-soft px-3 py-2 font-bold text-brand-dark">{kindNote}</p>}
     </div>
   );
 }

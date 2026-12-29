@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CheckRequest } from "../lib/check-types.ts";
+import { explain } from "../lib/explain.ts";
 import { formatRegularPrice } from "../lib/format.ts";
 import { searchProducts } from "../lib/search.ts";
 import { check, getPickOptions, parseRequest } from "../lib/server/check.ts";
@@ -336,4 +337,36 @@ test("목록에서 뺀 제품도 이름으로 찾아 까닭을 알릴 수 있다
   assert.equal(searchProducts(products, "독도 토너").length, 0);
   assert.deepEqual(searchProducts(hiddenProducts, "독도 토너").map((p) => p.brand), ["라운드랩"]);
   assert.equal(searchProducts(hiddenProducts, "이니스프리").length, 0);
+});
+
+test("성분이 겹쳐 보류한 제품이 쓰던 것에 없는 종류면, 종류가 다르다고 알린다", () => {
+  const { products, goals } = getPickOptions();
+  const some = products.filter((_, i) => i % 4 === 0);
+  let noted = 0;
+  for (const goal of goals) for (const o of some) for (const w of some) {
+    if (o.id === w.id) continue;
+    const [card] = check({ ownedIds: [o.id], wantedIds: [w.id], goals: [goal], avoidFragrance: false, budget: null }).cards;
+    const overlaps = card.verdict === "보류" && ["역할 겹침", "이미 있는 역할"].includes(card.rule);
+    const { kindNote, text } = explain(card, [goal], true);
+    assert.equal(kindNote !== undefined, overlaps && o.category !== w.category, `${goal} ${o.id} ${w.id}`);
+    if (!kindNote) continue;
+    noted++;
+    assert.ok(kindNote.includes(`${o.category} → ${w.category}`));
+    // "사도 괜찮아요"와 "사지 않아도 괜찮아요"를 함께 말하지 않는다
+    assert.ok(!text.includes("사지 않아도"));
+  }
+  assert.ok(noted > 0);
+});
+
+test("같은 종류를 하나라도 쓰고 있으면 종류가 다르다고 하지 않는다", () => {
+  const { products } = getPickOptions();
+  const of = (kind: string) => products.filter((p) => p.category === kind);
+  const run = (ownedIds: string[], id: string) =>
+    check({ ownedIds, wantedIds: [id], goals: ["수분·보습"], avoidFragrance: false, budget: null }).cards[0];
+  const pair = of("토너").flatMap((t) => of("크림").map((c) => [t, c])).find(([t, c]) => run([t.id], c.id).otherKindFrom.length > 0);
+  assert.ok(pair);
+  const [toner, cream] = pair;
+  assert.match(explain(run([toner.id], cream.id), ["수분·보습"], true).kindNote ?? "", /토너 → 크림\). 크림이 없다면/);
+  const otherCream = of("크림").find((c) => c.id !== cream.id)!;
+  assert.deepEqual(run([toner.id, otherCream.id], cream.id).otherKindFrom, []);
 });

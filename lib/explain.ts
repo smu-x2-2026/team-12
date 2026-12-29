@@ -9,6 +9,8 @@ export type Explanation = {
   /** 목적을 여러 개 골랐을 때, 순위마다 새로 더해지는 성분 */
   byGoal: { rank: number; goal: string; ingredients: string[] }[];
   text: string;
+  /** 성분은 겹치지만 종류가 다를 때 덧붙이는 말 */
+  kindNote?: string;
 };
 
 const TITLE: Record<Rule, string> = {
@@ -24,7 +26,10 @@ const TITLE: Record<Rule, string> = {
   "자외선 차단": "쓰던 것에 선크림이 없어요",
 };
 
-type Input = Pick<ResultCard, "rule" | "verdict" | "reason" | "comparison">;
+type Input = Pick<ResultCard, "rule" | "verdict" | "reason" | "comparison"> & Partial<Pick<ResultCard, "category" | "otherKindFrom">>;
+
+/** 받침이 있으면 "이", 없으면 "가" */
+const withSubject = (word: string) => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0 ? "이" : "가");
 
 export function explain(card: Input, goals: string[], hasOwned: boolean): Explanation {
   const { rule, verdict, reason, comparison } = card;
@@ -46,6 +51,11 @@ export function explain(card: Input, goals: string[], hasOwned: boolean): Explan
         ? "쓰던 제품에도 이미 들어 있어요."
         : `쓰던 제품에도 같거나 비슷한 성분이 있어요(${similar.join(", ")}).`) +
       (onlyHere.length > 0 ? ` 쓰던 제품에 없는 비슷한 성분도 있어요(${onlyHere.join(", ")}).` : "");
+    const { category, otherKindFrom = [] } = card;
+    if (category && otherKindFrom.length > 0) {
+      const kindNote = `성분은 겹치지만 종류가 달라요(${otherKindFrom.join(", ")} → ${category}). ${withSubject(category)} 없다면 사도 괜찮아요.`;
+      return { title, ingredients, byGoal: [], text: why, kindNote };
+    }
     return { title, ingredients, byGoal: [], text: `${why} 그래서 지금은 사지 않아도 괜찮아요.` };
   }
 

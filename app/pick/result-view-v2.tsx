@@ -187,8 +187,7 @@ export function ResultView({ products, result, request, isSample, onBack }: Prop
         ) : (
           <>
             <Needless result={result} heldCount={held.length} />
-            <Switches items={result.switches} />
-            <Extras items={result.extras} enough={result.enough} />
+            {/* 담은 제품을 왜 보류했는지가 가장 궁금하므로, 다른 제품을 권하기 전에 보여 준다 */}
             {[others, held].map(
               (group) =>
                 group.length > 0 && (
@@ -199,6 +198,8 @@ export function ResultView({ products, result, request, isSample, onBack }: Prop
                   </ul>
                 ),
             )}
+            <Switches items={result.switches} />
+            <Extras items={result.extras} enough={result.enough} />
           </>
         )}
         <section className="mt-6 border-t border-line pt-5">
@@ -248,7 +249,10 @@ function toText(result: CheckResult, goals: string[], isSample: boolean): string
     `[성분 바탕 추천 서비스${isSample ? " · 예시" : ""}]`,
     result.headline,
     `관리 목적: ${formatGoals(goals)}`,
-    ...result.cards.map((card) => `- ${card.verdict}: ${card.brand} ${card.name} (${formatWon(card.price)}) ${card.reason}`),
+    ...result.cards.map((card) => {
+      const { kindNote } = explain(card, goals, result.owned.length > 0);
+      return `- ${card.verdict}: ${card.brand} ${card.name} (${formatWon(card.price)}) ${card.reason}${kindNote ? `. ${kindNote}` : ""}`;
+    }),
     ...(result.ownedIngredients.length > 0 ? [`이미 쓰고 있는 성분: ${result.ownedIngredients.map(({ name }) => name).join(", ")}`] : []),
     ...result.switches.map((s) => `- 갈아탄다면: ${s.insteadOf.brand} ${s.insteadOf.name} 대신 ${s.brand} ${s.name} (${formatWon(s.price)})`),
     ...result.extras.map((extra) => `- ${extrasTitle(result.enough)}: ${extra.brand} ${extra.name} (${formatWon(extra.price)})`),
@@ -614,7 +618,7 @@ function ProductHead({ product, tag, tagClass }: { product: ProductDetail; tag: 
 
 /** 대충 봐도 알 수 있게, 이유가 되는 성분을 제품 이름 바로 밑에 크게 보여 준다 */
 function Why({ card, goals, hasOwned }: { card: ResultCard; goals: string[]; hasOwned: boolean }) {
-  const { title, ingredients, byGoal, text } = explain(card, goals, hasOwned);
+  const { title, ingredients, byGoal, text, kindNote } = explain(card, goals, hasOwned);
   if (ingredients.length === 0) {
     return (
       <div className="mt-3">
@@ -647,6 +651,7 @@ function Why({ card, goals, hasOwned }: { card: ResultCard; goals: string[]; has
         </div>
       )}
       <p className="mt-2">{text}</p>
+      {kindNote && <p className="mt-2 rounded-lg bg-brand-soft px-3 py-2 font-bold text-brand-dark">{kindNote}</p>}
     </div>
   );
 }

@@ -65,6 +65,8 @@ export type ResultCard = ProductDetail & {
   /** 함께 추천했지만 서로 겹치는 제품 이름 */
   chooseOneWith: string[];
   comparison: Comparison | null;
+  /** 성분이 겹쳐 보류했지만 쓰던 것에 없는 종류일 때, 쓰던 것의 종류. 아니면 비어 있다 */
+  otherKindFrom: string[];
   /** 쓰던 제품과 함께 쓸 때 생기는 성분 조합 */
   combinations: FoundCombination[];
 };
