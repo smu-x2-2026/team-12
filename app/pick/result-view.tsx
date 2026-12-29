@@ -10,7 +10,7 @@ import type { GoalGap } from "@/lib/judge/recommend";
 import { CartButton } from "../ui/cart";
 import { Brand, IngredientNotice, Price, ProductName } from "../ui/product-info";
 import { HelpTip, Key, VerdictList } from "../ui/guide";
-import { IngredientNames } from "../ui/ingredient-name";
+import { IngredientName, IngredientNames } from "../ui/ingredient-name";
 import { IngredientRows } from "../ui/ingredient-rows";
 import { AppFrame, Badge, BottomDock, Icon, secondaryButton, TopBar } from "../ui/app-frame";
 
@@ -40,10 +40,13 @@ export function ResultView({ products, result, request, isSample, onBack }: Prop
   }, []);
 
   const { goals } = request;
-  const { cards, owned, savings, notCompared, gaps } = result;
+  const { cards, owned, savings, gaps, leftOut } = result;
+  const held = cards.filter((card) => card.verdict === "보류");
+  const others = cards.filter((card) => card.verdict !== "보류");
   // 추천끼리 모두 비슷하면 카드마다 되풀이하지 않고 맨 위에서 한 번만 알린다
   const chooseOnlyOne =
     cards.length > 1 && cards.every((card) => card.chooseOneWith.length === cards.length - 1);
+  const missingKinds = (request.categories ?? []).filter((name) => !cards.some((card) => card.category === name));
   const copy = async () => {
     const done = await copyText(toText(result, goals, isSample));
     setCopyMessage(done ? "결과를 복사했어요" : "복사하지 못했어요. 화면을 캡처해 주세요.");
@@ -113,6 +116,11 @@ export function ResultView({ products, result, request, isSample, onBack }: Prop
                 추천한 {cards.length}개는 서로 비슷하니 <strong className="text-ink">하나만 고르세요.</strong>
               </p>
             )}
+            {result.sunscreenCount > 1 && (
+              <p>
+                선크림이 {result.sunscreenCount}개예요. 모두 살 필요 없이 <strong className="text-ink">하나만 고르세요.</strong>
+              </p>
+            )}
             {result.mode === "추천" && result.enough && (
               <div>
                 {goals.length === 1
@@ -123,14 +131,29 @@ export function ResultView({ products, result, request, isSample, onBack }: Prop
                 </strong>
               </div>
             )}
+            {leftOut.length > 0 && (
+              <div>
+                <p>담은 제품 중 {leftOut.length}개는 추천에서 뺐어요.</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">
+                  {leftOut.map(({ name, reason }) => (
+                    <li key={name}>
+                      {name}: {reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {gaps
               // 목적이 하나인데 못 찾은 것은 제목에서 이미 알렸다
               .filter((gap) => goals.length > 1 || gap.why === "이미 있음")
               .map((gap) => (
                 <GapLine key={gap.goal} gap={gap} showRank={goals.length > 1} />
               ))}
+            {result.mode === "추천" && cards.length > 0 && missingKinds.length > 0 && (
+              <p>{missingKinds.join(", ")}에는 추천할 제품이 없어요. {owned.length > 0 && "쓰던 제품과 성분이 겹치거나 "}조건에 맞지 않아요.</p>
+            )}
             {result.mode === "추천" && !result.enough && cards.length === 0 && (
-              <p>관리 목적이나 예산을 바꿔 다시 찾아볼 수 있어요.</p>
+              <p>관리 목적, 예산, 종류를 바꿔 다시 찾아볼 수 있어요.</p>
             )}
           </div>
           <Summary result={result} request={request} />
@@ -146,7 +169,7 @@ export function ResultView({ products, result, request, isSample, onBack }: Prop
                 onClick={() => setTab(key)}
                 className="-mb-px min-h-11 border-b-2 border-transparent text-sm font-bold text-ink-sub aria-pressed:border-brand aria-pressed:text-brand-dark"
               >
-                {key === "result" ? "추천·보류 결과" : `쓰던 제품 성분 ${owned.length}개`}
+                {key === "result" ? "비교 결과" : `쓰던 제품 성분 ${owned.length}개`}
               </button>
             ))}
           </div>
@@ -163,31 +186,16 @@ export function ResultView({ products, result, request, isSample, onBack }: Prop
           </ul>
         ) : (
           <>
-            {cards.length > 0 && (
-              <ul className="divide-y divide-line">
-                {cards.map((card) => (
-                  <Card key={card.id} card={card} goals={goals} hasOwned={owned.length > 0} showChooseOne={!chooseOnlyOne} />
-                ))}
-              </ul>
-            )}
-            {notCompared.length > 0 && (
-              // 추천이 없으면 왜 없는지 바로 보이게 펼쳐 둔다
-              <details open={cards.length === 0} className="border-t border-line pt-2">
-                <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">
-                  비교하지 못해 뺀 제품 {notCompared.length}개
-                </summary>
-                <ul className="space-y-3 pb-4">
-                  {notCompared.map((card) => (
-                    <li key={card.id}>
-                      <p className="font-semibold">
-                        {card.brand} {card.name}
-                      </p>
-                      <p className="text-sm text-ink-sub">{card.reason}</p>
-                      <BlockedBy card={card} />
-                    </li>
-                  ))}
-                </ul>
-              </details>
+            <Needless result={result} heldCount={held.length} />
+            {[others, held].map(
+              (group) =>
+                group.length > 0 && (
+                  <ul key={group === held ? "held" : "others"} id={group === held ? "held" : undefined} className="scroll-mt-14 divide-y divide-line border-b border-line last:border-b-0">
+                    {group.map((card) => (
+                      <Card key={card.id} card={card} goals={goals} hasOwned={owned.length > 0} showChooseOne={!chooseOnlyOne} />
+                    ))}
+                  </ul>
+                ),
             )}
           </>
         )}
@@ -239,6 +247,8 @@ function toText(result: CheckResult, goals: string[], isSample: boolean): string
     result.headline,
     `관리 목적: ${formatGoals(goals)}`,
     ...result.cards.map((card) => `- ${card.verdict}: ${card.brand} ${card.name} (${formatWon(card.price)}) ${card.reason}`),
+    ...(result.ownedIngredients.length > 0 ? [`이미 쓰고 있는 성분: ${result.ownedIngredients.map(({ name }) => name).join(", ")}`] : []),
+    ...(result.needless.length > 0 ? [`사지 않아도 되는 제품: ${result.needless.length}개`] : []),
     ...(savings ? [`아낄 수 있는 금액: ${formatWon(savings.amount)} (정가 기준)`] : []),
     "공개된 전성분을 비교한 참고 정보예요.",
   ].join("\n");
@@ -258,6 +268,7 @@ function Summary({ result, request }: { result: CheckResult; request: CheckReque
           color: "text-brand-dark",
         },
     { label: "관리 목적", value: request.goals.length === 1 ? request.goals[0] : request.goals.map((goal, i) => `${i + 1}순위 ${goal}`).join("\n"), color: "text-ink" },
+    ...(mode === "추천" && request.categories?.length ? [{ label: "사고 싶은 종류", value: request.categories.join(", "), color: "text-ink" }] : []),
     ...(mode === "추천" ? [{ label: "예산", value: formatBudget(request.budget), color: "text-ink" }] : []),
     ...(savings ? [{ label: "아낄 돈(정가 기준)", value: formatWon(savings.amount), color: "text-good" }] : []),
   ];
@@ -306,6 +317,103 @@ function GapLine({ gap, showRank }: { gap: GoalGap; showRank: boolean }) {
         ? `${name}에 맞는 제품은 찾지 못했어요.`
         : `${name} 관련 제품은 순위에서 밀려 보이지 않아요. 순위를 바꾸면 볼 수 있어요.`}
     </p>
+  );
+}
+
+/** 쓰던 제품이 있어 사지 않아도 되는 성분과 제품. 우리 앱이 가장 잘하는 일이라 추천보다 먼저 보여 준다 */
+function Needless({ result, heldCount }: { result: CheckResult; heldCount: number }) {
+  const { ownedIngredients, needless, owned, cards } = result;
+  // 보여 줄 제품 카드가 있으면 카드가 밀려나지 않게 짧게 줄인다
+  const short = cards.length > 0;
+  if (owned.length === 0) return null;
+  const overlapping = needless.filter(({ why }) => why !== "목적과 다름");
+  const offGoal = needless.filter(({ why }) => why === "목적과 다름");
+  return (
+    <section aria-labelledby="needless-title" className="mt-5 rounded-xl border border-hold-line bg-hold-soft px-4 pt-4 pb-2">
+      <h2 id="needless-title" className="text-xl font-extrabold text-hold">
+        이런 건 안 사도 돼요
+      </h2>
+      {heldCount > 0 && (
+        <p className="mt-2">
+          사려는 것 중 <strong>{heldCount}개</strong>를 보류했어요.{" "}
+          {/* 주소 뒤에 #을 붙이면 고르던 창으로 돌아가 버리므로 화면만 내린다 */}
+          <button
+            type="button"
+            onClick={() => document.getElementById("held")?.scrollIntoView()}
+            className="min-h-11 font-bold text-brand-dark underline underline-offset-4"
+          >
+            까닭 보기
+          </button>
+        </p>
+      )}
+      <h3 className="mt-3 font-bold">이 성분 때문이라면 안 사도 돼요</h3>
+      <p className="text-sm text-ink-sub">
+        {ownedIngredients.length > 0
+          ? "쓰던 제품에 이미 있는 성분이에요."
+          : "쓰던 제품에서 비교할 주요 성분을 찾지 못했어요."}
+      </p>
+      {short ? (
+        <p className="mt-2 leading-loose font-bold">
+          <IngredientNames names={ownedIngredients.map(({ name }) => name)} />
+        </p>
+      ) : (
+        <ul className="mt-1 divide-y divide-hold-line">
+          {ownedIngredients.map(({ name, products }) => (
+            <li key={name} className="py-2.5">
+              <span className="font-bold">
+                <IngredientName name={name} />
+              </span>
+              {owned.length > 1 && <span className="mt-1 block text-sm text-ink-sub">{products.join(", ")}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <NeedlessList title="쓰던 제품과 겹치는 제품" items={overlapping} folded={short} />
+      <NeedlessList title="고른 목적과 맞지 않는 제품" items={offGoal} folded={short} />
+    </section>
+  );
+}
+
+const NEEDLESS_SHOWN = 3;
+
+type NeedlessListProps = { title: string; items: CheckResult["needless"]; folded: boolean };
+
+/** folded면 제목만 보이고, 눌러야 제품이 나온다 */
+function NeedlessList({ title, items, folded }: NeedlessListProps) {
+  const [showAll, setShowAll] = useState(false);
+  if (items.length === 0) return null;
+  const shown = showAll ? items : items.slice(0, NEEDLESS_SHOWN);
+  return (
+    <details open={!folded} className="mt-1">
+      <summary className="min-h-11 cursor-pointer py-3 font-bold">
+        {title} {items.length}개
+      </summary>
+      <ul className="mt-1 divide-y divide-hold-line">
+        {shown.map((product) => (
+          <li key={product.id} className="space-y-1 py-3">
+            <Brand product={product} />
+            <ProductName product={product} />
+            <Price product={product} />
+            {product.why === "같은 처방" && <p className="text-sm font-bold text-hold">쓰던 것과 처방이 같아요</p>}
+            {product.why === "겹침" && (
+              <p className="text-sm">
+                <strong className="text-hold">겹침</strong> {product.ingredients.join(", ")}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+      {items.length > NEEDLESS_SHOWN && (
+        <button
+          type="button"
+          aria-expanded={showAll}
+          onClick={() => setShowAll(!showAll)}
+          className="min-h-11 w-full text-sm font-bold text-hold underline underline-offset-4"
+        >
+          {showAll ? "접기" : `나머지 ${items.length - NEEDLESS_SHOWN}개도 보기`}
+        </button>
+      )}
+    </details>
   );
 }
 
@@ -390,9 +498,9 @@ function Why({ card, goals, hasOwned }: { card: ResultCard; goals: string[]; has
     );
   }
   const row =
-    card.verdict === "추천"
-      ? ({ label: hasOwned ? "새로 더해짐" : "들어 있음", tone: "new" } as const)
-      : ({ label: "이미 있음", tone: "have" } as const);
+    card.verdict === "보류"
+      ? ({ label: "이미 있음", tone: "have" } as const)
+      : ({ label: hasOwned ? "새로 더해짐" : "들어 있음", tone: "new" } as const);
   return (
     <div className="mt-3">
       <p className="text-sm font-bold">{title}</p>
@@ -417,6 +525,47 @@ function Why({ card, goals, hasOwned }: { card: ResultCard; goals: string[]; has
   );
 }
 
+/** 쓰던 제품과 함께 쓸 때의 성분 조합. 누르면 연구 내용이 나온다 */
+function Combinations({ items }: { items: ResultCard["combinations"] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-4">
+      <p className="text-sm font-bold">쓰던 제품과 함께 쓸 때</p>
+      <ul className="mt-1.5 divide-y divide-line border-y border-line">
+        {items.map(({ kind, owned, added, summary, limit, sources }) => (
+          <li key={owned + added}>
+            <p className="pt-3 font-bold">
+              <IngredientName name={owned} /> + <IngredientName name={added} />
+            </p>
+            <details>
+              <summary
+                className={`min-h-11 cursor-pointer py-3 text-sm font-bold ${kind === "알아 둘 점" ? "text-hold" : "text-ink"}`}
+              >
+                {kind} 보기
+              </summary>
+              <p className="text-sm">{summary}</p>
+              <p className="mt-1 text-sm text-ink-sub">{limit}</p>
+              <p className="flex flex-wrap gap-x-4 pb-1">
+                {sources.map((url, i) => (
+                  <a
+                    key={url}
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-11 items-center text-sm font-bold text-brand-dark underline underline-offset-4"
+                  >
+                    출처{sources.length > 1 && ` ${i + 1}`}(새 창)
+                  </a>
+                ))}
+              </p>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 type CardProps = { card: ResultCard; goals: string[]; hasOwned: boolean; showChooseOne: boolean };
 
 function Card({ card, goals, hasOwned, showChooseOne }: CardProps) {
@@ -427,6 +576,7 @@ function Card({ card, goals, hasOwned, showChooseOne }: CardProps) {
       <ProductHead product={card} tag={card.verdict} tagClass={TAG[card.verdict]} />
       <Why card={card} goals={goals} hasOwned={hasOwned} />
       <BlockedBy card={card} />
+      <Combinations items={card.combinations} />
       {showChooseOne && card.chooseOneWith.length > 0 && (
         <p className="mt-2 text-sm font-semibold">
           ‘{card.chooseOneWith.join("’, ‘")}’ 제품과 역할이 겹치니 하나만 고르세요.

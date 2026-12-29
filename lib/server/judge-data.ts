@@ -6,6 +6,7 @@ import type { Product } from "../judge/overlap.ts";
 import type { RecommendData } from "../judge/recommend.ts";
 
 export type CatalogProduct = Product & {
+  category: string;
   price_checked_at: string | null;
   ingredient_source_url: string | null;
   ingredient_source_type: string | null;
@@ -14,7 +15,11 @@ export type CatalogProduct = Product & {
 
 export type ServerData = Omit<RecommendData, "products"> & {
   products: CatalogProduct[];
+  /** 담기 화면에서 고르는 제품 종류 */
+  categories: string[];
   budgetOptions: number[];
+  /** 관리 목적 아래에 보여 주는 쉬운 설명 */
+  goalHints: Record<string, string>;
   /** 사용법에서 골라 보는 제품 */
   practiceIds: string[];
   sample: { ownedIds: string[]; wantedIds: string[]; goals: string[] };
@@ -34,6 +39,7 @@ export function loadJudgeData(): ServerData {
     lowContentPercent: rules.low_content_percent,
     overlapMinRoles: rules.overlap_min_roles,
     goalRoles: rules.goal_roles,
+    uvCategory: rules.uv_category,
     lowDoseRoles: rules.low_dose_roles.map(({ role }: { role: string }) => role),
     enoughIngredients: Object.fromEntries(
       Object.entries<{ any_of: string[] }>(rules.goal_enough).map(([goal, { any_of }]) => [goal, any_of]),
@@ -41,7 +47,9 @@ export function loadJudgeData(): ServerData {
     ignoredIngredients: rules.goal_ignored_ingredients,
     goalWeights: rules.goal_weights,
     recommendMax: rules.recommend_max,
+    categories: rules.categories,
     budgetOptions: rules.budget_options,
+    goalHints: rules.goal_hints,
     practiceIds: rules.practice_ids,
     sample: {
       ownedIds: rules.sample.owned_ids,

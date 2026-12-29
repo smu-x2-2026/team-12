@@ -1,11 +1,14 @@
 {
   "guide": {
-    "updated_at": "2026-12-28",
+    "updated_at": "2026-12-29",
+    "categories": "담기 화면에서 고르는 제품 종류. 적힌 순서대로 보여 준다.",
+    "uv_category": "자외선 차단을 위해 쓰는 제품 종류. 앱은 자외선 차단을 비교하지 않으므로, 쓰던 것에 이 종류가 없으면 성분이 겹쳐도 보류하지 않는다.",
     "low_content_percent": "이 함량(%) 이하이면 '1% 이하'로 나눈다.",
     "overlap_min_roles": "앞쪽 주요 역할이 쓰던 제품들과 이 개수 이상 겹치면 보류한다. 시안에서 쓴 기준이다.",
     "recommend_max": "한 번에 추천하는 제품 수의 최댓값.",
-    "budget_options": "추천받을 때 고르는 예산(원). 제품 1개의 정가와 비교한다.",
-    "goal_roles": "관리 목적마다 찾는 역할. 시안에서 옮겼고 출처는 미확인이다. 역할 이름은 ingredients.json의 roles에 있다.",
+    "budget_options": "추천받을 때 고르는 예산(원). 제품 1개의 정가와 비교한다. 2026-12-29에 고를 수 있는 제품 73개의 정가(14,700원~59,000원)에 맞춰 나눴다.",
+    "goal_hints": "관리 목적 아래에 작게 보여 주는 쉬운 설명.",
+    "goal_roles": "관리 목적마다 찾는 역할. 시안에서 옮겼고 출처는 미확인이다. 2026-12-29에 '진정·장벽'을 '진정·붉은기'와 '피부 장벽'으로 나누고 '주름'을 더했다. 역할 이름은 ingredients.json의 roles에 있다.",
     "goal_weights": "관리 목적의 1순위, 2순위, 3순위 점수. 적힌 개수만큼 고를 수 있다. 조원이 정한 임시값이고 피부 효과를 뜻하지 않는다. 화면에는 보여 주지 않는다.",
     "goal_enough": "any_of 중 하나가 쓰던 제품의 앞쪽에 있으면 그 목적은 충분하다고 본다. 여기 없는 목적은 goal_roles를 모두 채워야 한다. 관련 성분이 이미 있다는 뜻이고 효과가 충분하다는 뜻이 아니다.",
     "goal_ignored_ingredients": "역할은 맞지만 그 목적에는 근거를 찾지 못해 보지 않는 성분.",
@@ -13,15 +16,27 @@
     "practice_ids": "사용법에서 골라 보는 제품. 어떤 목적과 짝을 골라도 추천이나 보류가 나오는 것만 넣는다.",
     "sample": "사용법의 '여러 제품을 담은 결과 예시 보기'에서 쓰는 선택. spec.md 7장의 예시 1과 같다."
   },
+  "categories": ["토너", "에센스·세럼·앰플", "로션", "크림", "선크림", "미스트"],
+  "uv_category": "선크림",
   "low_content_percent": 1,
   "overlap_min_roles": 2,
   "recommend_max": 3,
-  "budget_options": [20000, 30000, 50000],
+  "budget_options": [20000, 25000, 30000, 35000, 40000, 50000],
+  "goal_hints": {
+    "수분·보습": "건조하고 당겨요",
+    "피부 장벽": "거칠고 쉽게 자극받아요",
+    "진정·붉은기": "붉고 예민해요",
+    "피지·모공": "번들거려요",
+    "톤·잡티": "피부 톤이 고르지 않아요",
+    "주름": "눈가나 이마 주름이 신경 쓰여요"
+  },
   "goal_roles": {
     "수분·보습": ["hyaluronic", "barrier_panthenol"],
-    "진정·장벽": ["soothing_cica", "barrier_panthenol"],
+    "피부 장벽": ["barrier_panthenol"],
+    "진정·붉은기": ["soothing_cica"],
     "피지·모공": ["sebum_control", "brightening", "exfoliation"],
-    "톤·잡티": ["brightening", "vitamin_c"]
+    "톤·잡티": ["brightening", "vitamin_c"],
+    "주름": ["adenosine"]
   },
   "goal_enough": {
     "피지·모공": {
@@ -49,12 +64,18 @@
       "reason": "히알루론산 0.1% 크림을 바른 연구에서 피부 수분이 늘었다. 우리 제품에 든 양은 대부분 모른다.",
       "source_url": "https://pubmed.ncbi.nlm.nih.gov/22052267/",
       "checked_at": "2026-12-28"
+    },
+    {
+      "role": "adenosine",
+      "reason": "식약처 고시에 적힌 주름개선 기능성 성분의 함량이 0.04%라, 적은 양으로 쓰는 성분이다(ingredients.json의 notice_source). 우리 제품에 든 양은 모른다.",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/18489289/",
+      "checked_at": "2026-12-29"
     }
   ],
   "practice_ids": ["MDH-MADECA-50", "TRD-BAL-50", "RLB-PINE-30", "DRG-HYAL-50"],
   "sample": {
     "owned_ids": ["MDH-MADECA-50", "TRD-BAL-50"],
     "wanted_ids": ["MDH-MADECA-50", "DRG-HYAL-50"],
-    "goals": ["진정·장벽"]
+    "goals": ["진정·붉은기"]
   }
 }

@@ -88,6 +88,39 @@ test("사용 한도가 1% 이하인 성분부터 1% 이하로 추정한다", () 
   ]);
 });
 
+test("추출물, 발효여과물, 식물수의 함량은 다른 성분의 경계를 정하지 않는다", () => {
+  for (const name of ["병풀추출물", "비피다발효용해물", "락토바실러스/티트리잎추출물발효여과물", "티트리잎수", "자작나무수액"]) {
+    // 1%를 넘으면 물을 빼고 얼마인지 몰라 순서로 본다
+    assert.deepEqual(zones(["정제수", `${name}(20%)`, "판테놀"]), ["알 수 없음", "알 수 없음", "알 수 없음"], name);
+    // 물까지 더해 1% 이하면 그 성분은 1% 이하가 맞지만, 뒤의 성분은 알 수 없다
+    assert.deepEqual(zones(["정제수", `${name}(0.1%)`, "판테놀"]), ["알 수 없음", "1% 이하", "알 수 없음"], name);
+  }
+  assert.deepEqual(zones(["정제수(60%)", "판테놀"]), ["앞쪽", "알 수 없음"]);
+  const [, extract] = read(["정제수", "병풀추출물(20%)", "판테놀(0.5%)"]);
+  assert.deepEqual([extract.zone, extract.basis], ["앞쪽", "추정"]);
+});
+
+test("아데노신은 식약처 고시의 함량으로 경계를 추정하고, 사용 한도라고 적지 않는다", () => {
+  assert.deepEqual(read(["정제수", "판테놀", "아데노신", "잔탄검"]).map((i) => [i.zone, i.basis]), [
+    ["앞쪽", "추정"], ["앞쪽", "추정"], ["1% 이하", "추정"], ["1% 이하", "추정"],
+  ]);
+  const { guide, ingredients } = load("ingredients.json");
+  const noticed = ingredients.filter((i: { notice_percent?: number }) => i.notice_percent !== undefined);
+  assert.deepEqual(noticed.map((i: Record<string, unknown>) => [i.name, i.notice_percent, i.limit_percent]), [["아데노신", 0.04, null]]);
+  assert.match(guide.notice_source.url, /^https:\/\/www\.law\.go\.kr\//);
+});
+
+test("이름 가운데 자리 번호가 있는 성분은 나누지 않는다", () => {
+  assert.deepEqual(splitIngredients("미리스틸미리스테이트,2-올레아미도-1,3-옥타데칸다이올,만노오스"), [
+    "미리스틸미리스테이트", "2-올레아미도-1,3-옥타데칸다이올", "만노오스",
+  ]);
+});
+
+test("새로 넣은 다른 표기도 같은 성분으로 읽는다", () => {
+  const names = read(["아르지닌", "트레할로스", "에틸헥실트리아존", "어성초추출물", "사이아노코발라민"]).map((i) => i.name);
+  assert.deepEqual(names, ["알지닌", "트레할로오스", "에칠헥실트리아존", "약모밀추출물", "사이아노코발아민"]);
+});
+
 test("향료와 착색제는 따로 두고 경계 단서로 쓰지 않는다", () => {
   assert.deepEqual(zones(["향료(0.1%)", "정제수", "CI 19140", "황색4호", "착향제"]), [
     "따로 표시", "알 수 없음", "따로 표시", "따로 표시", "따로 표시",

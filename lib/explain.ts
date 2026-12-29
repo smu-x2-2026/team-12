@@ -21,6 +21,7 @@ const TITLE: Record<Rule, string> = {
   향료: "향료를 빼기로 했어요",
   "전성분 미확인": "아직 비교할 수 없어요",
   "위치 모름": "아직 비교할 수 없어요",
+  "자외선 차단": "쓰던 것에 선크림이 없어요",
 };
 
 type Input = Pick<ResultCard, "rule" | "verdict" | "reason" | "comparison">;
@@ -83,6 +84,9 @@ export function explain(card: Input, goals: string[], hasOwned: boolean): Explan
   }
   if (rule === "위치 모름") {
     return { title, ingredients: [], byGoal: [], text: "성분이 얼마나 들었는지 알 단서가 없어 비교하지 못했어요." };
+  }
+  if (rule === "자외선 차단") {
+    return { title, ingredients: [], byGoal: [], text: "자외선을 막는 일은 세럼이나 크림이 대신하지 못해요. 그래서 성분이 겹치거나 고른 목적과 달라도 보류하지 않았어요." };
   }
   return { title, ingredients: [], byGoal: [], text: reason };
 }

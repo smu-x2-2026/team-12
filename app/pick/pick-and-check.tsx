@@ -5,22 +5,28 @@ import type { CheckRequest, CheckResult, ProductSummary } from "@/lib/check-type
 import { readSaved } from "@/lib/saved";
 import { save, useSavedText } from "../ui/saved-store";
 import { runCheck } from "./actions";
-import { PickForm } from "./pick-form";
+import { PickForm, STEPS } from "./pick-form";
 import { ResultView } from "./result-view";
+
+/** 방문 기록에 적어 둔 단계. 없거나 이상하면 첫 단계 */
+const stepOf = (state: { pickStep?: unknown } | null) =>
+  typeof state?.pickStep === "number" && state.pickStep in STEPS ? state.pickStep : 0;
 
 type Props = {
   products: ProductSummary[];
+  categories: string[];
   goals: string[];
+  goalHints: Record<string, string>;
   maxGoals: number;
   budgets: number[];
   sample: CheckRequest;
 };
 
-export function PickAndCheck({ products, goals, maxGoals, budgets, sample }: Props) {
+export function PickAndCheck({ products, categories, goals, goalHints, maxGoals, budgets, sample }: Props) {
   const savedText = useSavedText();
   const saved = useMemo(
-    () => readSaved(savedText, { productIds: products.map((p) => p.id), goals, maxGoals, budgets }),
-    [savedText, products, goals, maxGoals, budgets],
+    () => readSaved(savedText, { productIds: products.map((p) => p.id), goals, maxGoals, budgets, categories }),
+    [savedText, products, goals, maxGoals, budgets, categories],
   );
   // 예시를 보는 동안에는 따로 두어, 저장해 둔 내 제품을 덮어쓰지 않는다
   const [sampleRequest, setSampleRequest] = useState<CheckRequest | null>(null);
@@ -28,15 +34,24 @@ export function PickAndCheck({ products, goals, maxGoals, budgets, sample }: Pro
   const request = sampleRequest ?? saved;
   const [result, setResult] = useState<{ request: CheckRequest; value: CheckResult } | null>(null);
   const [showResult, setShowResult] = useState(false);
+  const [step, setStep] = useState(0);
   const [failed, setFailed] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  // 결과 화면을 방문 기록에 한 칸으로 넣는다. 뒤로 가기를 누르면 담은 제품이 그대로 있는 화면으로 온다
+  // 단계와 결과 화면을 방문 기록에 한 칸씩 넣는다. 뒤로 가기를 누르면 바로 앞 단계로 온다
   useEffect(() => {
-    const onPopState = (event: PopStateEvent) => setShowResult(Boolean(event.state?.checkResult));
+    const onPopState = (event: PopStateEvent) => {
+      setShowResult(Boolean(event.state?.checkResult));
+      setStep(stepOf(event.state));
+    };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
+
+  const goTo = (next: number) => {
+    window.history.pushState({ pickStep: next }, "");
+    setStep(next);
+  };
 
   const change = (next: CheckRequest) => {
     if (isSample) setSampleRequest(next);
@@ -52,7 +67,7 @@ export function PickAndCheck({ products, goals, maxGoals, budgets, sample }: Pro
         const next = await runCheck(selected);
         // 새로고침이나 앞으로 가기로 이미 결과 칸에 있으면 또 쌓지 않는다
         if (!window.history.state?.checkResult) {
-          window.history.pushState({ checkResult: true }, "");
+          window.history.pushState({ checkResult: true, pickStep: step }, "");
         }
         setResult({ request: selected, value: next });
         setShowResult(true);
@@ -62,6 +77,9 @@ export function PickAndCheck({ products, goals, maxGoals, budgets, sample }: Pro
     });
   };
 
+  // 새로고침하면 보던 단계를 다시 연다
+  const restoreStep = useEffectEvent(() => setStep(stepOf(window.history.state)));
+
   // 사용법의 "이 예시의 결과 화면 보기"로 들어오면 예시를 담고 바로 결과를 보여 준다
   const openSample = useEffectEvent(() => {
     if (!window.location.hash.endsWith("#sample")) return;
@@ -70,7 +88,10 @@ export function PickAndCheck({ products, goals, maxGoals, budgets, sample }: Pro
   });
   useEffect(() => {
     // 화면이 다 그려진 다음에 한 번만 연다
-    const timer = setTimeout(() => openSample(), 0);
+    const timer = setTimeout(() => {
+      restoreStep();
+      openSample();
+    }, 0);
     return () => clearTimeout(timer);
   }, []);
 
@@ -80,7 +101,7 @@ export function PickAndCheck({ products, goals, maxGoals, budgets, sample }: Pro
     setFailed(false);
     // 새로고침해도 예시가 다시 열리지 않게 주소에서 지운다
     const { href } = window.location;
-    window.history.replaceState(null, "", href.replace(/#sample$/, ""));
+    window.history.replaceState(window.history.state, "", href.replace(/#sample$/, ""));
   };
 
   if (result && showResult) {
@@ -97,10 +118,15 @@ export function PickAndCheck({ products, goals, maxGoals, budgets, sample }: Pro
   return (
     <PickForm
       products={products}
+      categories={categories}
       goals={goals}
+      goalHints={goalHints}
       maxGoals={maxGoals}
       budgets={budgets}
       request={request}
+      step={step}
+      onStep={goTo}
+      onBack={() => window.history.back()}
       isSample={isSample}
       onLeaveSample={leaveSample}
       onChange={change}

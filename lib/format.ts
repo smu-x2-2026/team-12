@@ -4,7 +4,7 @@ export function formatWon(price: number | null): string {
 
 /** 이름 끝에 적힌 용량을 뗀다 */
 export function splitVolume(fullName: string): { name: string; volume: string | null } {
-  const match = fullName.match(/^(.+?)\s+(\d+(?:\.\d+)?\s*(?:ml|g))$/i);
+  const match = fullName.match(/^(.+?)\s+(\d+(?:\.\d+)?\s*(?:ml|g|매))$/i);
   return match ? { name: match[1], volume: match[2] } : { name: fullName, volume: null };
 }
 
@@ -29,7 +29,9 @@ export function trimRoleLabel(label: string, ingredients: string[]): string {
 }
 
 export function formatBudget(budget: number | null): string {
-  return budget === null ? "제한 없음" : `${budget / 10000}만 원 이하`;
+  if (budget === null) return "제한 없음";
+  const thousands = (budget % 10000) / 1000;
+  return `${Math.floor(budget / 10000)}만 ${thousands > 0 ? `${thousands}천 ` : ""}원 이하`;
 }
 
 /** 하나면 이름만, 여러 개면 순위를 붙인다 */

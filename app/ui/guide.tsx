@@ -101,13 +101,7 @@ export function ChoiceArt({ options, picked }: { options: string[]; picked: numb
 export function PickArt({ product, list }: { product: ProductSummary; list: "쓰던 것" | "사려는 것" }) {
   return (
     <Art>
-      <div className="grid grid-cols-2 border-b border-line text-center font-bold text-ink-sub">
-        {["쓰던 것", "사려는 것"].map((title) => (
-          <span key={title} className={`-mb-px border-b-2 pb-1.5 ${title === list ? "border-brand text-brand-dark" : "border-transparent"}`}>
-            {title}
-          </span>
-        ))}
-      </div>
+      <p className="border-b-2 border-brand pb-1.5 font-bold text-brand-dark">{list}</p>
       <p className="mt-2.5 flex items-center gap-1.5 rounded-md border border-brand-line bg-brand-soft px-2 py-1.5 font-semibold">
         <Icon name="search" className="size-3.5 text-ink-sub" />
         {product.brand}

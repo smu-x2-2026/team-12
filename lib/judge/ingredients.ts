@@ -6,6 +6,8 @@ export type IngredientEntry = {
   role: string;
   main_role: boolean;
   limit_percent: number | null;
+  /** 식약처 고시에 적힌 기능성 성분의 함량(%). 최대 한도가 아니므로 추정에만 쓴다 */
+  notice_percent?: number;
 };
 
 export type IngredientIndex = Map<string, IngredientEntry>;
@@ -30,6 +32,8 @@ export type ReadIngredient = {
   role: string | null;
   mainRole: boolean;
   percent: number | null;
+  /** 추출물, 발효여과물, 식물수. 적힌 함량이 물까지 더한 양일 수 있다 */
+  waterBased: boolean;
   zone: Zone;
   basis: ZoneBasis;
 };
@@ -39,6 +43,7 @@ const COLORANT_ROLE = "colorant";
 const isSeparate = (role: string | null) =>
   role === FRAGRANCE_ROLE || role === COLORANT_ROLE;
 const COLORANT = /^(CI\s*\d{5}|[적황청녹흑자등]색\s*(제\s*)?\d+\s*호?)/i;
+const WATER_BASED = /(추출물|추출액|발효물|여과물|용해물|수액|(?<!정제)수)$/;
 const AMOUNT = /\(\s*([\d.,]+)\s*(%|ppm|ppb)\s*\)|\s+([\d.,]+)\s*(%|ppm|ppb)\s*$/i;
 const UNITS_PER_PERCENT: Record<string, number> = {
   "%": 1,
@@ -71,6 +76,8 @@ function isCommaInNumber(before: string, after: string): boolean {
   if (!/\d$/.test(before) || !/^\d/.test(after)) return false;
   // 1,2-헥산다이올: 성분 이름이 숫자로 시작한다
   if (/^\s*[\d,]+$/.test(before)) return true;
+  // 2-올레아미도-1,3-옥타데칸다이올: 이름 가운데에 -1,3-처럼 자리 번호가 두 개 있다
+  if (/^\d+-/.test(before.trim()) && /-\d$/.test(before) && /^\d-/.test(after)) return true;
   // (11,000ppm) 또는 11,000ppm
   return /^\d{3}(?!\d)[\d,.]*\s*(%|ppm|ppb)/i.test(after);
 }
@@ -124,32 +131,29 @@ export function readIngredients(
       known: Boolean(entry) || isColorant,
       role: entry?.role ?? (isColorant ? COLORANT_ROLE : null),
       mainRole: entry?.main_role ?? false,
-      limit: entry?.limit_percent ?? null,
+      waterBased: WATER_BASED.test(name),
+      // 1% 이하라고 짐작할 값. 사용 한도가 없으면 고시에 적힌 함량을 본다
+      limit: entry?.limit_percent ?? entry?.notice_percent ?? null,
     };
   });
 
-  // 향료와 착색제는 순서와 상관없이 적을 수 있어 단서로 쓰지 않는다
+  // 향료와 착색제는 순서와 상관없이 적을 수 있어 단서로 쓰지 않는다.
+  // 추출물처럼 물까지 더한 양일 수 있는 함량도 다른 성분의 경계를 정하지 못한다
+  const canBeClue = (item: (typeof items)[number]) => !isSeparate(item.role) && !item.waterBased;
   const lastHigh = items.findLastIndex(
-    (item) =>
-      !isSeparate(item.role) &&
-      item.percent !== null &&
-      item.percent > lowContentPercent,
+    (item) => canBeClue(item) && item.percent !== null && item.percent > lowContentPercent,
   );
   // 공개된 함량이 사용 한도보다 먼저다
   const firstLow = items.findIndex((item, i) => {
     const clue = item.percent ?? item.limit;
-    return (
-      i > lastHigh &&
-      !isSeparate(item.role) &&
-      clue !== null &&
-      clue <= lowContentPercent
-    );
+    return i > lastHigh && canBeClue(item) && clue !== null && clue <= lowContentPercent;
   });
 
   const findZone = (i: number): { zone: Zone; basis: ZoneBasis } => {
-    const { role, percent } = items[i];
+    const { role, percent, waterBased } = items[i];
     if (isSeparate(role)) return { zone: "따로 표시", basis: "없음" };
-    if (percent !== null) {
+    // 물까지 더한 양이 1% 이하면 성분은 더 적다. 1%를 넘으면 성분이 얼마인지 몰라 순서로 본다
+    if (percent !== null && !(waterBased && percent > lowContentPercent)) {
       return {
         zone: percent > lowContentPercent ? "앞쪽" : "1% 이하",
         basis: "공개 함량",
@@ -170,6 +174,7 @@ export function readIngredients(
     role: item.role,
     mainRole: item.mainRole,
     percent: item.percent,
+    waterBased: item.waterBased,
     ...findZone(i),
   }));
 }

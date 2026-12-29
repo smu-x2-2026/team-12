@@ -14,7 +14,7 @@ test("결과 화면에 나오는 주요 성분에는 모두 설명이 있다", (
     for (const owned of [[], ...ids.map((id) => [id]), ids]) {
       for (const wanted of [[], ids]) {
         const r = check({ ownedIds: owned, wantedIds: wanted, goals: [goal], avoidFragrance: false, budget: null });
-        for (const card of [...r.cards, ...r.notCompared]) {
+        for (const card of r.cards) {
           for (const o of card.comparison?.owned ?? []) [...o.ingredients, ...o.inThisProduct].forEach((n) => names.add(n));
           for (const a of card.comparison?.added ?? []) a.ingredients.forEach((n) => names.add(n));
         }

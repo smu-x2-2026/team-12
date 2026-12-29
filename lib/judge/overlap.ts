@@ -10,6 +10,8 @@ export type Product = {
   id: string;
   brand: string;
   name: string;
+  /** 제품 종류 */
+  category?: string;
   formula_id: string;
   ingredient_status: "전체 확인" | "일부 확인" | "미확인";
   ingredients: string[];
@@ -29,6 +31,8 @@ export type JudgeData = {
   enoughIngredients: Record<string, string[]>;
   /** 역할은 맞지만 그 목적에는 근거가 없어 보지 않는 성분 */
   ignoredIngredients: Record<string, string[]>;
+  /** 자외선 차단을 위해 쓰는 제품 종류. 차단은 비교하지 않으므로 성분만 보고 보류하지 않는다 */
+  uvCategory: string;
 };
 
 export type Selection = {
@@ -48,6 +52,7 @@ export type Rule =
   | "전성분 미확인"
   | "역할 겹침"
   | "위치 모름"
+  | "자외선 차단"
   | "목적에 맞음"
   | "이미 있는 역할"
   | "목적과 다름";
@@ -94,6 +99,7 @@ export type JudgeResult = {
 
 export const ENOUGH = "지금 있는 것으로 충분해요";
 export const POSITION_UNKNOWN = "위치를 몰라 비교하지 못했어요";
+export const NEW_SUNSCREEN = "쓰던 것에 자외선을 막는 선크림이 없어서, 성분이 겹치거나 고른 목적과 달라도 보류하지 않았어요";
 const NOTE_PARTIAL = "일부 성분만 보고 비교했어요";
 export const NOTE_ESTIMATED = "성분이 앞쪽인지는 적힌 순서로 추정했어요";
 
@@ -112,8 +118,20 @@ const fullName = ({ brand, name }: Product) => `${brand} ${name}`;
 const isUnread = ({ product }: Analyzed) =>
   product.ingredient_status === "미확인" || product.ingredients.length === 0;
 
+/** 전성분은 바뀌지 않으므로 한 번 읽은 것을 다시 쓴다. 제품이 많으면 같은 제품을 수백 번 읽게 된다 */
+const readOnce = new WeakMap<IngredientIndex, WeakMap<string[], { low: number; items: ReadIngredient[] }>>();
+function read({ ingredients }: Product, { index, lowContentPercent: low }: JudgeData): ReadIngredient[] {
+  const byList = readOnce.get(index) ?? new WeakMap();
+  readOnce.set(index, byList);
+  const saved = byList.get(ingredients);
+  if (saved?.low === low) return saved.items;
+  const items = readIngredients(ingredients, index, low);
+  byList.set(ingredients, { low, items });
+  return items;
+}
+
 function analyze(product: Product, goals: string[], data: JudgeData): Analyzed {
-  const items = readIngredients(product.ingredients, data.index, data.lowContentPercent);
+  const items = read(product, data);
   const frontRoles = new Map<string, ReadIngredient[]>();
   const roles: Analyzed["roles"] = new Map();
   const ignored = goals.flatMap((goal) => data.ignoredIngredients[goal] ?? []);
@@ -131,8 +149,15 @@ function analyze(product: Product, goals: string[], data: JudgeData): Analyzed {
     roles,
     positionUnknown:
       items.length > 0 &&
-      items.every((i) => i.zone === "알 수 없음" || i.zone === "따로 표시"),
+      // 물까지 더한 함량은 그 성분이 적다는 것만 알려 주고, 다른 성분의 위치는 알려 주지 않는다
+      items.every((i) => i.zone === "알 수 없음" || i.zone === "따로 표시" || (i.waterBased && i.basis === "공개 함량")),
   };
+}
+
+/** 전성분을 알고 위치 단서도 있어, 다른 제품과 비교할 수 있는 제품인지 */
+export function isComparable(product: Product, data: JudgeData): boolean {
+  const analyzed = analyze(product, [], data);
+  return !isUnread(analyzed) && !analyzed.positionUnknown;
 }
 
 /** 보여 줄 성분 이름. 소량 성분은 종류가 많아 역할 이름 하나로 줄인다 */
@@ -171,6 +196,17 @@ export function findOwnedForGoals(ownedIds: string[], goals: string[], data: Jud
   return [...new Set(names)];
 }
 
+/** 쓰던 제품에 이미 있는 주요 성분과 그 성분이 든 제품. 고른 목적과 상관없이 모두 모은다 */
+export function listOwnedIngredients(ownedIds: string[], data: JudgeData): { name: string; productIds: string[] }[] {
+  const found = new Map<string, string[]>();
+  for (const product of data.products.filter((p) => ownedIds.includes(p.id))) {
+    for (const [role, items] of analyze(product, [], data).roles) {
+      for (const name of namesOf(role, items, data)) found.set(name, [...(found.get(name) ?? []), product.id]);
+    }
+  }
+  return [...found].map(([name, productIds]) => ({ name, productIds }));
+}
+
 /** 처방이 같은 것 중 남길 하나. 정가가 낮은 것, 같으면 id 순서 */
 function pickCheapest(products: Product[]): Product {
   const price = (p: Product) => p.regular_price ?? Number.MAX_SAFE_INTEGER;
@@ -192,6 +228,10 @@ export function judge(selection: Selection, data: JudgeData): JudgeResult {
   const wanted = pick(selection.wantedIds);
   const ownedRoles = new Set(owned.flatMap((o) => [...o.roles.keys()]));
   const ownedFrontRoles = new Set(owned.flatMap((o) => [...o.frontRoles.keys()]));
+
+  // 쓰던 것에 선크림이 없으면, 성분이 겹쳐도 선크림이 필요 없다고 말할 수 없다
+  const ownsSunscreen = owned.some((o) => o.product.category === data.uvCategory);
+  const isNewSunscreen = ({ product }: Analyzed) => product.category === data.uvCategory && !ownsSunscreen;
 
   const isEnough = (goal: string) => {
     const names = data.enoughIngredients[goal];
@@ -293,6 +333,14 @@ export function judge(selection: Selection, data: JudgeData): JudgeResult {
       return { evidence, notes, text };
     };
 
+    /** 성분만 보고 하는 보류. 새로 사려는 선크림은 자외선을 막는 일이 겹치지 않으므로 보류하지 않는다 */
+    const holdByIngredients = (rule: Rule, reason: string, extra: Partial<JudgedProduct>) =>
+      isNewSunscreen(candidate)
+        ? result(product.ingredient_status === "전체 확인" ? "추천" : "더 확인", "자외선 차단", NEW_SUNSCREEN, {
+            comparison: extra.comparison, notes: hasPartial ? [NOTE_PARTIAL] : [],
+          })
+        : result("보류", rule, reason, extra);
+
     // 5. 앞쪽 주요 역할이 겹침. 소량 성분은 흔해서 겹친 개수에 넣지 않고 이유에만 적는다
     const shared = [...roles.keys()].filter((role) => ownedRoles.has(role));
     const sharedFront = [...frontRoles.keys()].filter((role) => ownedFrontRoles.has(role));
@@ -303,7 +351,7 @@ export function judge(selection: Selection, data: JudgeData): JudgeResult {
         alsoShared.length > 0
           ? `. 둘 다 든 소량 성분: ${alsoShared.map((role) => data.roleLabels[role] ?? role).join(", ")}`
           : "";
-      return result("보류", "역할 겹침", `쓰던 제품과 역할 ${sharedFront.length}개가 겹쳐요: ${text}${also}`, {
+      return holdByIngredients("역할 겹침", `쓰던 제품과 역할 ${sharedFront.length}개가 겹쳐요: ${text}${also}`, {
         evidence, notes, comparison: compare(candidate),
       });
     }
@@ -350,13 +398,13 @@ export function judge(selection: Selection, data: JudgeData): JudgeResult {
     // 8. 목적과 관련된 역할이 있지만 모두 쓰던 제품에 있음
     if (matched.length > 0) {
       const { evidence, notes, text } = support(matched, [candidate, ...owned]);
-      return result("보류", "이미 있는 역할", `고른 목적과 관련된 성분이 쓰던 제품에 이미 있어요: ${text}`, {
+      return holdByIngredients("이미 있는 역할", `고른 목적과 관련된 성분이 쓰던 제품에 이미 있어요: ${text}`, {
         evidence, notes, comparison,
       });
     }
 
     // 9. 많이 겹치지 않지만 목적과 다름
-    return result("보류", "목적과 다름", "고른 목적과 달라요", {
+    return holdByIngredients("목적과 다름", "고른 목적과 달라요", {
       comparison,
       notes: hasPartial ? [NOTE_PARTIAL] : [],
     });
@@ -374,7 +422,8 @@ export function judge(selection: Selection, data: JudgeData): JudgeResult {
     if (has("비교 못 함")) return { conclusion: "비교 못 함", headline: "비교하지 못한 제품이 있어요" };
     if (has("더 확인")) return { conclusion: "더 확인", headline: "더 확인해야 할 제품이 있어요" };
     // 쓰던 것이 없는데 "지금 있는 것"이라고 말할 수는 없다
-    return owned.length > 0
+    // 향료 때문에 보류한 선크림도 "지금 있는 것"으로 대신할 수 있는 것은 아니다
+    return owned.length > 0 && !wanted.some(isNewSunscreen)
       ? { conclusion: "충분해요", headline: ENOUGH }
       : { conclusion: "찾지 못함", headline: "조건에 맞는 제품을 찾지 못했어요" };
   };

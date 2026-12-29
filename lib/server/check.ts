@@ -1,26 +1,47 @@
 // 화면이 보낸 선택을 판정하고, 화면에 보여 줄 값으로 바꾼다. 서버에서만 쓴다.
-import type { CheckRequest, CheckResult, ProductDetail, ProductSummary, ResultCard } from "../check-types.ts";
-import { readIngredients } from "../judge/ingredients.ts";
-import { judge, type JudgedProduct, type Verdict } from "../judge/overlap.ts";
-import { recommend } from "../judge/recommend.ts";
+import type { CheckRequest, CheckResult, NeedlessProduct, ProductDetail, ProductSummary, ResultCard } from "../check-types.ts";
+import { explain } from "../explain.ts";
+import { findCombinations } from "../judge/combinations.ts";
+import { FRAGRANCE_ROLE, readIngredients } from "../judge/ingredients.ts";
+import { isComparable, judge, listOwnedIngredients, type JudgedProduct, type Verdict } from "../judge/overlap.ts";
+import { findNeedless, recommend } from "../judge/recommend.ts";
+import { loadCombinations } from "./combinations.ts";
 import { loadJudgeData, type CatalogProduct } from "./judge-data.ts";
 
 const VERDICT_ORDER: Verdict[] = ["추천", "더 확인", "비교 못 함", "보류"];
 
-const summarize = (p: CatalogProduct): ProductSummary => ({
-  id: p.id,
-  brand: p.brand,
-  name: p.name,
-  price: p.regular_price,
-  priceCheckedAt: p.price_checked_at,
-  status: p.ingredient_status,
-});
+const readProduct = (p: CatalogProduct) => {
+  const { index, lowContentPercent } = loadJudgeData();
+  return readIngredients(p.ingredients, index, lowContentPercent);
+};
+
+/** 제품 데이터는 바뀌지 않으므로 한 번 만든 것을 다시 쓴다 */
+const summaries = new WeakMap<CatalogProduct, ProductSummary>();
+function summarize(p: CatalogProduct): ProductSummary {
+  const saved = summaries.get(p);
+  if (saved) return saved;
+  const summary = {
+    id: p.id,
+    brand: p.brand,
+    name: p.name,
+    category: p.category,
+    price: p.regular_price,
+    priceCheckedAt: p.price_checked_at,
+    status: p.ingredient_status,
+    hasFragrance: readProduct(p).some((i) => i.role === FRAGRANCE_ROLE),
+  };
+  summaries.set(p, summary);
+  return summary;
+}
 
 export function getPickOptions() {
   const data = loadJudgeData();
   return {
-    products: data.products.map(summarize),
+    // 비교할 수 없는 제품은 담아도 결과가 나오지 않으므로 처음부터 보여 주지 않는다
+    products: data.products.filter((p) => isComparable(p, data)).map(summarize),
+    categories: data.categories,
     goals: Object.keys(data.goalRoles),
+    goalHints: data.goalHints,
     maxGoals: data.goalWeights.length,
     budgets: data.budgetOptions,
     practiceIds: data.practiceIds,
@@ -32,8 +53,8 @@ export function getPickOptions() {
 export function parseRequest(input: unknown): CheckRequest {
   const value = (input ?? {}) as Record<string, unknown>;
   const isIds = (ids: unknown): ids is string[] =>
-    Array.isArray(ids) && ids.length <= 50 && ids.every((id) => typeof id === "string");
-  const { goalRoles, goalWeights } = loadJudgeData();
+    Array.isArray(ids) && ids.length <= products.length && ids.every((id) => typeof id === "string");
+  const { products, goalRoles, goalWeights, categories: allCategories } = loadJudgeData();
   // 순위가 있으므로 같은 목적을 두 번 받지 않는다
   const isGoals = (goals: unknown): goals is string[] =>
     Array.isArray(goals) &&
@@ -41,17 +62,20 @@ export function parseRequest(input: unknown): CheckRequest {
     goals.length <= goalWeights.length &&
     new Set(goals).size === goals.length &&
     goals.every((goal) => typeof goal === "string" && Object.hasOwn(goalRoles, goal));
-  const { ownedIds, wantedIds, goals, avoidFragrance, budget } = value;
+  const { ownedIds, wantedIds, goals, avoidFragrance, budget, categories = [] } = value;
+  const isCategories = (names: unknown): names is string[] =>
+    Array.isArray(names) && new Set(names).size === names.length && names.every((name) => allCategories.includes(name));
   if (
     !isIds(ownedIds) ||
     !isIds(wantedIds) ||
     !isGoals(goals) ||
+    !isCategories(categories) ||
     typeof avoidFragrance !== "boolean" ||
     !(budget === null || (typeof budget === "number" && Number.isFinite(budget)))
   ) {
     throw new Error("선택한 내용을 읽지 못했어요");
   }
-  return { ownedIds, wantedIds, goals, avoidFragrance, budget };
+  return { ownedIds, wantedIds, goals, avoidFragrance, budget, categories };
 }
 
 export function check(request: CheckRequest): CheckResult {
@@ -61,19 +85,27 @@ export function check(request: CheckRequest): CheckResult {
 
   const lowDoseNames = data.lowDoseRoles.map((role) => data.roleLabels[role] ?? role);
 
+  const read = (id: string) => readProduct(find(id));
+  const ownedIngredients = request.ownedIds.flatMap(read);
+  // 사지 않아도 된다고 한 제품에 "함께 쓴 연구가 있다"고 하면 헷갈리므로, 보류에는 알아 둘 점만 보낸다
+  const combinationsOf = ({ productId, verdict }: JudgedProduct) =>
+    findCombinations(ownedIngredients, read(productId), loadCombinations()).filter(
+      ({ kind }) => kind === "알아 둘 점" || verdict !== "보류",
+    );
+
   const toDetail = (id: string): ProductDetail => {
     const product = find(id);
-    const read = readIngredients(product.ingredients, data.index, data.lowContentPercent);
-    const front = read.filter((i) => i.zone === "앞쪽");
+    const items = read(id);
+    const front = items.filter((i) => i.zone === "앞쪽");
     return {
       ...summarize(product),
       ingredients: {
         front: front.map((i) => i.name),
         frontEstimated: front.some((i) => i.basis === "추정"),
-        low: read.filter((i) => i.zone === "1% 이하").map((i) => i.name),
-        separate: read.filter((i) => i.zone === "따로 표시").map((i) => i.name),
-        unknownCount: read.filter((i) => i.zone === "알 수 없음").length,
-        notInDictionaryCount: read.filter((i) => i.status === "확인 필요").length,
+        low: items.filter((i) => i.zone === "1% 이하").map((i) => i.name),
+        separate: items.filter((i) => i.zone === "따로 표시").map((i) => i.name),
+        unknownCount: items.filter((i) => i.zone === "알 수 없음").length,
+        notInDictionaryCount: items.filter((i) => i.status === "확인 필요").length,
       },
       source:
         product.ingredient_source_url && product.ingredient_checked_at
@@ -95,9 +127,20 @@ export function check(request: CheckRequest): CheckResult {
     blockedBy: item.blockedBy.map(toName),
     chooseOneWith: chooseOneWith.map(toName),
     comparison: item.comparison,
+    combinations: combinationsOf(item),
   });
 
-  if (request.wantedIds.length === 0) {
+  const needless = findNeedless(request, data).map((item): NeedlessProduct => ({
+    ...summarize(find(item.productId)),
+    why: item.rule === "쓰던 것과 같은 처방" ? "같은 처방" : item.rule === "목적과 다름" ? "목적과 다름" : "겹침",
+    ingredients: explain(item, request.goals, true).ingredients,
+  }));
+  const ownedMain = listOwnedIngredients(request.ownedIds, data).map(({ name, productIds }) => ({
+    name,
+    products: productIds.map(toName),
+  }));
+
+  const recommendFrom = (leftOut: CheckResult["leftOut"]): CheckResult => {
     const result = recommend(request, data);
     return {
       mode: "추천",
@@ -108,13 +151,31 @@ export function check(request: CheckRequest): CheckResult {
       alreadyOwned: result.alreadyOwned,
       lowDoseNames,
       gaps: result.gaps,
-      notCompared: result.notCompared.map((item) => toCard(item)),
+      sunscreenCount: 0,
+      ownedIngredients: ownedMain,
+      needless,
+      leftOut,
       savings: null,
     };
-  }
+  };
+  if (request.wantedIds.length === 0) return recommendFrom([]);
 
   const result = judge(request, data);
+  // 쓰던 것이 없으면 겹칠 것도 없다. 보류하지 않고 추천만 하고, 뺀 제품은 까닭만 알린다
+  const recommendOnly = request.ownedIds.length === 0;
+  const leftOut = recommendOnly
+    ? result.items
+        .filter((item) => item.verdict === "보류")
+        .map((item) => ({ name: toName(item.productId), reason: item.reason }))
+    : [];
+  if (leftOut.length > 0 && leftOut.length === result.items.length) return recommendFrom(leftOut);
   const held = result.items.filter((item) => item.verdict === "보류");
+  // 선크림은 성분이 겹쳐도 보류하지 않으므로, 여러 개를 담으면 하나면 된다고 따로 알린다
+  const suns = result.items.filter(
+    (item) => item.verdict !== "보류" && find(item.productId).category === data.uvCategory,
+  );
+  const notesOf = (item: JudgedProduct) =>
+    suns.length > 1 && suns.includes(item) ? [...item.notes, `담은 선크림 ${suns.length}개를 모두 살 필요는 없어요. 하나만 골라도 돼요`] : item.notes;
   // 가격을 확인한 날이 다르면 가장 오래된 날을 적는다
   const checkedAt = held
     .map((item) => find(item.productId).price_checked_at)
@@ -125,13 +186,17 @@ export function check(request: CheckRequest): CheckResult {
     enough: result.conclusion === "충분해요",
     headline: result.headline ?? "",
     cards: result.items
+      .filter((item) => !(recommendOnly && item.verdict === "보류"))
       .toSorted((a, b) => VERDICT_ORDER.indexOf(a.verdict) - VERDICT_ORDER.indexOf(b.verdict))
-      .map((item) => toCard(item)),
+      .map((item) => toCard({ ...item, notes: notesOf(item) })),
     owned: request.ownedIds.map(toDetail),
     alreadyOwned: [],
     lowDoseNames,
     gaps: [],
-    notCompared: [],
-    savings: held.length > 0 ? { ...result.savings, checkedAt: checkedAt ?? null } : null,
+    sunscreenCount: suns.length,
+    ownedIngredients: ownedMain,
+    needless,
+    leftOut,
+    savings: held.length > 0 && !recommendOnly ? { ...result.savings, checkedAt: checkedAt ?? null } : null,
   };
 }

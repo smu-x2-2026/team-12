@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../ui/app-frame";
 
 type Props = {
-  brands: string[];
+  /** 무엇을 고르는 줄인지. "브랜드"면 첫 버튼이 "모든 브랜드"가 된다 */
+  label: string;
+  options: string[];
   /** null은 전체, undefined는 고른 것 없음(검색 중) */
   picked: string | null | undefined;
-  onPick: (brand: string | null) => void;
+  onPick: (option: string | null) => void;
 };
 
-/** 브랜드를 한 줄로 두고 옆으로 넘긴다. 더 있는 쪽에만 화살표를 보여 준다 */
-export function BrandSlider({ brands, picked, onPick }: Props) {
+/** 브랜드나 제품 종류를 한 줄로 두고 옆으로 넘긴다. 더 있는 쪽에만 화살표를 보여 준다 */
+export function ChipSlider({ label, options, picked, onPick }: Props) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ left: false, right: false });
 
@@ -38,10 +40,10 @@ export function BrandSlider({ brands, picked, onPick }: Props) {
       <div
         ref={rowRef}
         role="group"
-        aria-label="브랜드"
+        aria-label={label}
         className="flex scroll-px-16 gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none]"
       >
-        {[null, ...brands].map((name) => (
+        {[null, ...options].map((name) => (
           <button
             key={name ?? "all"}
             type="button"
@@ -52,7 +54,7 @@ export function BrandSlider({ brands, picked, onPick }: Props) {
             }}
             className="min-h-11 shrink-0 rounded-full border border-line-strong bg-white px-4 text-sm font-semibold text-ink-sub aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white"
           >
-            {name ?? "전체"}
+            {name ?? `모든 ${label}`}
           </button>
         ))}
       </div>
@@ -62,7 +64,7 @@ export function BrandSlider({ brands, picked, onPick }: Props) {
   );
 }
 
-/** 키보드와 화면 읽기에서는 브랜드 버튼을 차례로 지나가면 되므로 화살표를 뺀다 */
+/** 키보드와 화면 읽기에서는 버튼을 차례로 지나가면 되므로 화살표를 뺀다 */
 function Arrow({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {
   const isLeft = side === "left";
   return (
