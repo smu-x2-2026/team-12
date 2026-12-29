@@ -106,10 +106,10 @@
   | 1 | 작업 원칙 | `docs/team-principles` | [team-12 #4](https://github.com/smu-x2-2026/team-12/pull/4) |
   | 2 | 프로그램 | `feat/ingredient-parser` | [team-12 #2](https://github.com/smu-x2-2026/team-12/pull/2) |
   | 3 | 소개 화면, 시연 영상 | `feat/landing-page` | [team-12 #3](https://github.com/smu-x2-2026/team-12/pull/3) |
-  | 4 | 제품 100개, 다섯 창, 결과 화면 | `feat/more-products` | 아직 없음. 화면을 눌러 보고 확인한 뒤에 만든다 |
+  | 4 | 제품 100개, 다섯 창, 결과 화면 | `feat/more-products` | [team-12 #6](https://github.com/smu-x2-2026/team-12/pull/6) |
 
 - **주의할 것**
-  - 3번과 4번은 두 파일(`app/help/guide-page.tsx`, `docs/5-spec/handover.md`)이 겹친다. 한쪽을 버리지 않고 양쪽 내용을 살려 합친다
+  - 3번과 4번은 두 파일(`app/help/guide-page-v2.tsx`, `docs/5-spec/handover.md`)이 겹친다. 한쪽을 버리지 않고 양쪽 내용을 살려 합친다
   - [team-12 #1](https://github.com/smu-x2-2026/team-12/pull/1)은 예전 시안을 고친 것이고 `main`과 부딪힌다. 합치지 않고 둘지 조원이 정한다
   - `main`에 합치기는 하나씩, 그때마다 확인받고 한다. 합친 뒤에도 되돌릴 수 있다
 - **끝났는지 확인하는 방법**

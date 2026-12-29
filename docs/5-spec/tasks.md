@@ -26,9 +26,9 @@
 
 | # | 누가 | 할 일 | 기다릴 일 | 고치는 파일 | 끝났는지 확인하는 방법 | 상태 |
 |---|---|---|---|---|---|---|
-| A1 | A | 최신 화면을 눌러 보고 GitHub에 올리기(`feat/more-products`) | 없음 | `app/`, `data/`, `lib/`, `tests/`, `docs/5-spec/`, `logs/` | GitHub의 브랜치 목록에 `feat/more-products`가 보인다. `.env.local`은 없다 | ☐ |
-| A2 | A | 소개 화면 작업(`feat/landing-page`)을 A1에 모으기 | A1 | `app/help/guide-page.tsx`, `docs/5-spec/handover.md` | 두 파일에 양쪽 내용이 모두 있다. 부딪힌 표시(`<<<<<<<`)가 없다 | ☐ |
-| A3 | A | 검사 세 가지를 돌리고 PR 만들기 | A2 | 없음 | `npm test`, `npm run lint`, `npm run build`가 모두 통과한다. PR 주소가 생겼다 | ☐ |
+| A1 | A | 최신 화면을 눌러 보고 GitHub에 올리기(`feat/more-products`) | 없음 | `app/`, `data/`, `lib/`, `tests/`, `docs/5-spec/`, `logs/` | GitHub의 브랜치 목록에 `feat/more-products`가 보인다. `.env.local`은 없다 | ☑ 완료(12/29) |
+| A2 | A | 소개 화면 작업(`feat/landing-page`)을 A1에 모으기 | A1 | `app/help/guide-page-v2.tsx`, `docs/5-spec/handover.md` | 두 파일에 양쪽 내용이 모두 있다. 부딪힌 표시(`<<<<<<<`)가 없다 | ☑ 완료(12/29) |
+| A3 | A | 검사 세 가지를 돌리고 PR 만들기: [team-12 #6](https://github.com/smu-x2-2026/team-12/pull/6) | A2 | 없음 | `npm test`, `npm run lint`, `npm run build`가 모두 통과한다. PR 주소가 생겼다 | ☑ 완료(12/29) |
 | B1 | B | 작업 원칙 [team-12 #4](https://github.com/smu-x2-2026/team-12/pull/4) 읽기 | 없음 | 없음 | PR에 "읽었어요"나 고칠 점을 댓글로 남겼다 | ☐ |
 | B2 | B | B의 컴퓨터에 저장소를 새로 받고 앱 열기(`feat/landing-page`) | 없음 | 없음 | http://localhost:3000 에서 표지가 열린다 | ☐ |
 

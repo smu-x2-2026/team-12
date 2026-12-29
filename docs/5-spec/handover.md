@@ -25,7 +25,7 @@
 |---|---|---|
 | `feat/ingredient-parser` | 프로그램(담기, 판정, 결과, 사용법) | https://github.com/smu-x2-2026/team-12/pull/2 |
 | `feat/landing-page` | 서비스 소개 페이지, README 화면 이미지, 시연 영상 | https://github.com/smu-x2-2026/team-12/pull/3 |
-| `feat/more-products` | 제품 100개, 다섯 창, 새 결과 화면, 지금 앱에 맞춘 소개 화면 | `tasks.md`의 A3 |
+| `feat/more-products` | 제품 100개, 다섯 창, 새 결과 화면, 지금 앱에 맞춘 소개 화면 | https://github.com/smu-x2-2026/team-12/pull/6 |
 
 ## 2. 앱 열어 보기
 
