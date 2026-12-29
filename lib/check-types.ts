@@ -3,6 +3,9 @@ import type { FoundCombination } from "./judge/combinations.ts";
 import type { GoalGap } from "./judge/recommend.ts";
 import type { Comparison, Product, Rule, Savings, Verdict } from "./judge/overlap.ts";
 
+/** 비교할 수 없어 목록에서 뺀 제품. 찾았을 때 까닭을 알리려고 이름만 쓴다 */
+export type HiddenProduct = { brand: string; name: string };
+
 /** 담기 화면에 필요한 제품 정보 */
 export type ProductSummary = {
   id: string;
@@ -15,6 +18,8 @@ export type ProductSummary = {
   status: Product["ingredient_status"];
   /** 전성분에 향료가 적혀 있는지 */
   hasFragrance: boolean;
+  /** 비교할 때 보는 주요 성분. 찾지 못했으면 비어 있다 */
+  mainIngredients: string[];
 };
 
 /** 성분을 누르면 나오는 짧은 설명 */
@@ -71,6 +76,30 @@ export type NeedlessProduct = ProductSummary & {
   ingredients: string[];
 };
 
+/** 쓰던 제품 하나 대신 쓸 만한 같은 종류의 제품 */
+export type SwitchProduct = ProductDetail & {
+  /** 바꿀 쓰던 제품 */
+  insteadOf: ProductSummary;
+  /** 그 제품과 같거나 비슷한 주요 성분 */
+  kept: string[];
+  /** 그 제품에 없던 성분 */
+  added: string[];
+  /** 그 제품에는 있지만 이 제품의 주요 성분에는 없는 것 */
+  lost: string[];
+  /** 사려는 것으로 담은 제품인지 */
+  wanted: boolean;
+};
+
+/** 꼭 필요하지는 않지만, 하나 더 산다면 그나마 맞는 제품 */
+export type ExtraProduct = ProductDetail & {
+  /** 쓰던 제품에 없는 성분 */
+  added: string[];
+  /** 고른 목적과 관련된 성분 중 쓰던 제품에도 같거나 비슷한 것이 있는 것 */
+  related: string[];
+  /** 쓰던 것에 없는 종류인지 */
+  newKind: boolean;
+};
+
 export type CheckResult = {
   mode: "판정" | "추천";
   enough: boolean;
@@ -90,6 +119,10 @@ export type CheckResult = {
   ownedIngredients: { name: string; products: string[] }[];
   /** 우리 목록에서 쓰던 제품과 겹치거나 고른 목적과 다른 제품. 사려는 것으로 담은 제품은 뺀다 */
   needless: NeedlessProduct[];
+  /** 살 것이 없을 때만. 쓰던 것 대신 갈아탈 만한 제품 */
+  switches: SwitchProduct[];
+  /** 살 것이 없을 때만. 그래도 하나 더 산다면 고를 만한 제품 */
+  extras: ExtraProduct[];
   /** 쓰던 것이 없을 때, 담았지만 추천하지 않은 제품과 까닭. 비교할 것이 없으므로 보류라고 하지 않는다 */
   leftOut: { name: string; reason: string }[];
   /** 보류한 제품이 있을 때만 */

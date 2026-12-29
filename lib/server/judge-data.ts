@@ -47,6 +47,8 @@ export function loadJudgeData(): ServerData {
     ignoredIngredients: rules.goal_ignored_ingredients,
     goalWeights: rules.goal_weights,
     recommendMax: rules.recommend_max,
+    extraMax: rules.extra_max,
+    switchMax: rules.switch_max,
     categories: rules.categories,
     budgetOptions: rules.budget_options,
     goalHints: rules.goal_hints,

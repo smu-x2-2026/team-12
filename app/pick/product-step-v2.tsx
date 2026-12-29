@@ -1,8 +1,9 @@
 import { useState } from "react";
-import type { CheckRequest, ProductSummary } from "@/lib/check-types";
+import type { CheckRequest, HiddenProduct, ProductSummary } from "@/lib/check-types";
 import { searchProducts } from "@/lib/search";
 import { Icon } from "../ui/app-frame";
 import { Brand, IngredientNotice, Price, ProductName } from "../ui/product-info";
+import { IngredientNames } from "../ui/ingredient-name";
 import { ChipSlider } from "./brand-slider";
 
 export type ListKey = "ownedIds" | "wantedIds";
@@ -12,13 +13,23 @@ export const LIST_TITLE = { ownedIds: "쓰던 것", wantedIds: "사려는 것" }
 type Props = {
   listKey: ListKey;
   products: ProductSummary[];
+  hiddenProducts: HiddenProduct[];
   categories: string[];
   request: CheckRequest;
   onChange: (request: CheckRequest) => void;
 };
 
+const HIDDEN_SHOWN = 3;
+
+/** 찾은 제품을 목록에서 왜 뺐는지 알린다 */
+function hiddenText(hidden: HiddenProduct[]): string {
+  const names = hidden.slice(0, HIDDEN_SHOWN).map(({ brand, name }) => `${brand} ${name}`).join(", ");
+  const more = hidden.length > HIDDEN_SHOWN ? ` 외 ${hidden.length - HIDDEN_SHOWN}개` : "";
+  return `어떤 성분이 많이 들었는지 알 수 없어 목록에서 뺐어요: ${names}${more}`;
+}
+
 /** 목록에서 제품을 찾아 담는 단계. 쓰던 것과 사려는 것에 똑같이 쓴다 */
-export function ProductStep({ listKey, products: all, categories: allCategories, request, onChange }: Props) {
+export function ProductStep({ listKey, products: all, hiddenProducts, categories: allCategories, request, onChange }: Props) {
   const [query, setQuery] = useState("");
   const [brand, setBrand] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
@@ -39,6 +50,19 @@ export function ProductStep({ listKey, products: all, categories: allCategories,
     ? searchProducts(products, query)
     : products.filter((p) => (brand === null || p.brand === brand) && (category === null || p.category === category));
   const found = matched.filter((p) => !(hidesFragrance && p.hasFragrance));
+
+  const hidden = searchProducts(hiddenProducts, query);
+  const inOtherKind = searching && matched.length === 0 && searchProducts(all, query).length > 0;
+  /** 하나도 못 찾았을 때 알리는 말. 있는 제품을 "없는 제품"이라고 하지 않는다 */
+  const emptyNotice = () => {
+    if (matched.length > 0) return { title: "향료가 있는 제품뿐이에요", text: "‘향료 있는 제품 빼기’를 끄면 볼 수 있어요." };
+    if (inOtherKind) return { title: "고른 종류가 아닌 제품이에요", text: `지금은 ${kinds.join(", ")}만 보여요. 뒤로 가서 종류를 바꾸면 담을 수 있어요.` };
+    if (hidden.length > 0) return { title: "비교할 수 없는 제품이에요", text: hiddenText(hidden) };
+    return {
+      title: "아직 없는 제품이에요",
+      text: searching ? `지금은 위에 있는 브랜드 ${brands.length}개만 다뤄요.` : "다른 종류나 브랜드를 골라 보세요.",
+    };
+  };
 
   const toggle = (product: ProductSummary) => {
     const picked = ids.includes(product.id);
@@ -116,10 +140,8 @@ export function ProductStep({ listKey, products: all, categories: allCategories,
 
       {found.length === 0 ? (
         <div className="mt-2 border-y border-line py-5">
-          <p className="font-bold">{matched.length > 0 ? "향료가 있는 제품뿐이에요" : "아직 없는 제품이에요"}</p>
-          <p className="mt-1 text-sm text-ink-sub">
-            {matched.length > 0 ? "‘향료 있는 제품 빼기’를 끄면 볼 수 있어요." : searching ? `지금은 위에 있는 브랜드 ${brands.length}개만 다뤄요.` : "다른 종류나 브랜드를 골라 보세요."}
-          </p>
+          <p className="font-bold">{emptyNotice().title}</p>
+          <p className="mt-1 text-sm text-ink-sub">{emptyNotice().text}</p>
         </div>
       ) : (
         <ul className="mt-2 max-h-96 divide-y divide-line overflow-y-auto border-y border-line">
@@ -135,6 +157,7 @@ export function ProductStep({ listKey, products: all, categories: allCategories,
           ))}
         </ul>
       )}
+      {found.length > 0 && hidden.length > 0 && <p className="mt-2 text-sm text-ink-sub">{hiddenText(hidden)}</p>}
 
       {ids.length > 0 && (
         <div className="mt-4">
@@ -186,7 +209,7 @@ function PickRow({ product, title, picked, alsoIn, onToggle }: RowProps) {
         aria-pressed={picked}
         aria-label={`${product.brand} ${product.name}, ${title}에 담기`}
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 py-4 pr-2 text-left -outline-offset-2"
+        className="flex w-full items-center justify-between gap-3 pt-4 pr-2 pb-1 text-left -outline-offset-2"
       >
         <span className="min-w-0 space-y-1">
           <Brand product={product} />
@@ -203,6 +226,17 @@ function PickRow({ product, title, picked, alsoIn, onToggle }: RowProps) {
           {picked ? "담음" : "담기"}
         </span>
       </button>
+      {/* 성분 이름을 누르면 설명이 나와야 해서 담기 버튼 밖에 둔다 */}
+      <div className="pr-2 pb-4 text-sm leading-loose">
+        <span className="font-semibold text-ink-sub">주요 성분</span>{" "}
+        {product.mainIngredients.length > 0 ? (
+          <strong>
+            <IngredientNames names={product.mainIngredients} />
+          </strong>
+        ) : (
+          <span className="text-ink-sub">비교할 주요 성분을 찾지 못했어요</span>
+        )}
+      </div>
     </li>
   );
 }

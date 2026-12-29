@@ -1,19 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { CheckRequest, ProductSummary } from "@/lib/check-types";
+import type { CheckRequest, HiddenProduct, ProductSummary } from "@/lib/check-types";
 import { formatBudget } from "@/lib/format";
 import { CartButton } from "../ui/cart";
 import { GoalPicker } from "../ui/goal-picker";
 import { ChoiceArt, GoalArt, HelpTip, Key, PickArt } from "../ui/guide";
 import { AppFrame, BackLink, Badge, BarLink, BottomDock, Icon, primaryButton, TopBar } from "../ui/app-frame";
-import { LIST_TITLE, ProductStep, type ListKey } from "./product-step";
+import { LIST_TITLE, ProductStep, type ListKey } from "./product-step-v2";
 
 /** 한 창에 하나씩 묻는다. 적힌 순서대로 넘어간다 */
 export const STEPS = ["goals", "budget", "categories", "ownedIds", "wantedIds"] as const;
 
 type Props = {
   products: ProductSummary[];
+  hiddenProducts: HiddenProduct[];
   categories: string[];
   goals: string[];
   goalHints: Record<string, string>;
@@ -33,7 +34,7 @@ type Props = {
 };
 
 export function PickForm(props: Props) {
-  const { products, categories, goals, goalHints, maxGoals, budgets, request, step, onStep, onBack } = props;
+  const { products, hiddenProducts, categories, goals, goalHints, maxGoals, budgets, request, step, onStep, onBack } = props;
   const { isSample, onLeaveSample, onChange, onSubmit, isPending, failed } = props;
   const [askGoal, setAskGoal] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -160,7 +161,7 @@ export function PickForm(props: Props) {
       ),
       body: (
         // 창이 바뀌면 검색어와 고른 브랜드를 새로 시작한다
-        <ProductStep key={listKey} listKey={listKey} products={products} categories={categories} request={request} onChange={onChange} />
+        <ProductStep key={listKey} listKey={listKey} products={products} hiddenProducts={hiddenProducts} categories={categories} request={request} onChange={onChange} />
       ),
     };
   }

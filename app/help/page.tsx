@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getPickOptions } from "@/lib/server/check";
-import { GuidePage } from "./guide-page";
+import { GuidePage } from "./guide-page-v2";
 
 export const metadata: Metadata = { title: "사용법 | 성분 바탕 추천 서비스" };
 

@@ -224,3 +224,116 @@ test("고른 종류와 예산에서 안 사도 되는 제품을 먼저 찾는다
   assert.ok(r.needless.length > 0);
   assert.ok(r.needless.every((n) => n.category === "크림" && n.price! <= 30000));
 });
+
+test("충분하다고 할 때도 그나마 맞는 제품을 1~2개 알려 주고, 조건과 까닭이 맞는다", () => {
+  const { products, goals } = getPickOptions();
+  let enough = 0;
+  let shown = 0;
+  for (const { id, category } of products) {
+    for (const goal of goals) {
+      const r = check(request({ ownedIds: [id], goals: [goal] }));
+      const where = `${id} ${goal}`;
+      if (r.cards.length > 0) assert.deepEqual(r.extras, [], where);
+      if (!r.enough) continue;
+      enough += 1;
+      if (r.extras.length > 0) shown += 1;
+      assert.ok(r.extras.length <= 2, where);
+      const ownedNames = r.ownedIngredients.map((o) => o.name);
+      for (const extra of r.extras) {
+        assert.ok(extra.id !== id && r.needless.every((n) => n.id !== extra.id), where);
+        assert.ok(extra.added.length > 0 || extra.newKind, where);
+        assert.ok(extra.added.every((name) => !ownedNames.includes(name)), where);
+        assert.equal(extra.newKind, extra.category !== category, where);
+      }
+    }
+  }
+  assert.ok(shown / enough > 0.95, `${shown}/${enough}`);
+});
+
+test("하나 더 산다면 고를 제품도 예산, 종류, 향료, 사려는 것을 지킨다", () => {
+  const base = { ownedIds: ["TRD-BAL-50"], goals: ["톤·잡티"] };
+  const r = check(request({ ...base, categories: ["크림"], budget: 30000, avoidFragrance: true }));
+  assert.ok(r.enough && r.extras.length > 0);
+  assert.ok(r.extras.every((e) => e.category === "크림" && e.price! <= 30000 && !e.hasFragrance));
+  // 사려는 것을 모두 보류했을 때도 다른 제품을 알려 주고, 결론과 아낄 돈은 그대로다
+  const held = check(request({ ownedIds: ["TRD-BAL-50"], wantedIds: ["DRG-HYAL-50"], goals: ["수분·보습"] }));
+  assert.ok(held.enough && held.savings && held.extras.length > 0);
+  assert.ok(held.extras.every((e) => e.id !== "DRG-HYAL-50"));
+  // 쓰던 것이 없으면 충분하다고 하지 않으므로 이 칸도 없다
+  assert.deepEqual(check(request({ goals: ["톤·잡티"] })).extras, []);
+});
+
+test("충분할 때 갈아탈 제품은 같은 종류이고, 바꿔도 고른 목적이 그대로 충분하다", () => {
+  const { products, goals } = getPickOptions();
+  let enough = 0;
+  let shown = 0;
+  for (const { id, category } of products) {
+    for (const goal of goals) {
+      const r = check(request({ ownedIds: [id], goals: [goal] }));
+      const where = `${id} ${goal}`;
+      if (!r.enough) {
+        if (r.cards.length > 0) assert.deepEqual(r.switches, [], where);
+        continue;
+      }
+      enough += 1;
+      if (r.switches.length > 0) shown += 1;
+      for (const s of r.switches) {
+        assert.ok(s.id !== id && s.insteadOf.id === id && s.category === category, where);
+        assert.ok(check(request({ ownedIds: [s.id], goals: [goal] })).enough, `${where} ${s.id}`);
+        assert.ok(s.added.every((name) => !s.kept.includes(name) && !s.lost.includes(name)), where);
+        assert.ok(s.added.length > 0 || s.lost.length === 0, where);
+        // 같은 제품을 다른 칸에 또 보여 주지 않는다
+        assert.ok([...r.extras, ...r.needless].every((other) => other.id !== s.id), where);
+      }
+    }
+  }
+  assert.ok(shown / enough > 0.9, `${shown}/${enough}`);
+});
+
+test("갈아탈 제품은 담은 것을 먼저, 쓰던 제품마다 하나씩, 예산과 향료 조건 안에서 찾는다", () => {
+  const held = check(request({ ownedIds: ["TRD-BAL-50"], wantedIds: ["DRG-HYAL-50"], goals: ["수분·보습"] }));
+  assert.deepEqual([held.switches[0].id, held.switches[0].wanted], ["DRG-HYAL-50", true]);
+
+  const many = check(request({ ownedIds: ["TRD-BAL-50", "RLB-PINE-30", "MED-01", "BHB-01"], goals: ["수분·보습"] }));
+  const from = many.switches.map((s) => s.insteadOf.id);
+  assert.ok(from.length > 1 && from.length <= 3 && new Set(from).size === from.length);
+
+  const limited = check(request({ ownedIds: ["TRD-BAL-50"], goals: ["톤·잡티"], budget: 30000, avoidFragrance: true }));
+  assert.ok(limited.switches.length > 0);
+  assert.ok(limited.switches.every((s) => s.price! <= 30000 && !s.hasFragrance));
+});
+
+test("고르는 칸의 주요 성분은 결과에서 비교하는 성분과 같다", () => {
+  const { products } = getPickOptions();
+  for (const { id, mainIngredients } of products) {
+    const r = check(request({ ownedIds: [id], goals: ["수분·보습"] }));
+    assert.deepEqual(mainIngredients, r.ownedIngredients.map((o) => o.name), id);
+  }
+  assert.ok(products.filter((p) => p.mainIngredients.length === 0).length <= 2);
+});
+
+test("고른 목적과 달라서만 보류했으면 충분해요라고 하지 않는다", () => {
+  const { products, goals } = getPickOptions();
+  const some = products.filter((_, i) => i % 4 === 0);
+  let off = 0;
+  for (const goal of goals) for (const o of some) for (const w of some) {
+    if (o.id === w.id) continue;
+    const request = { ownedIds: [o.id], wantedIds: [w.id], goals: [goal], avoidFragrance: false, budget: null };
+    const r = check(request);
+    if (r.cards[0].rule !== "목적과 다름") continue;
+    // 쓰던 것만으로 목적이 채워졌을 때만 충분하다고 한다
+    const ownedIsEnough = check({ ...request, wantedIds: [] }).enough;
+    assert.equal(r.enough, ownedIsEnough, `${goal} ${o.id} ${w.id}`);
+    if (ownedIsEnough) continue;
+    off++;
+    assert.equal(r.headline, "담은 제품은 고른 목적과 달라요");
+  }
+  assert.ok(off > 0);
+});
+
+test("목록에서 뺀 제품도 이름으로 찾아 까닭을 알릴 수 있다", () => {
+  const { products, hiddenProducts } = getPickOptions();
+  assert.equal(searchProducts(products, "독도 토너").length, 0);
+  assert.deepEqual(searchProducts(hiddenProducts, "독도 토너").map((p) => p.brand), ["라운드랩"]);
+  assert.equal(searchProducts(hiddenProducts, "이니스프리").length, 0);
+});

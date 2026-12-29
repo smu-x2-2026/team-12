@@ -12,6 +12,10 @@ import {
 
 export type RecommendData = JudgeData & {
   recommendMax: number;
+  /** 충분할 때 "그래도 하나 더 산다면"으로 보여 줄 제품 수 */
+  extraMax: number;
+  /** 충분할 때 "갈아타고 싶다면"으로 보여 줄 제품 수 */
+  switchMax: number;
   /** 1순위부터 차례로 적은 점수 */
   goalWeights: number[];
 };
@@ -113,6 +117,164 @@ export function findNeedless(request: RecommendRequest & { wantedIds: string[] }
       price(b) - price(a) ||
       (a.productId < b.productId ? -1 : 1),
   );
+}
+
+/** 쓰던 제품 하나를 이 제품으로 바꿀 때 달라지는 것 */
+export type SwitchPick = {
+  productId: string;
+  /** 바꿀 쓰던 제품 */
+  insteadOf: string;
+  /** 쓰던 그 제품과 같거나 비슷한 주요 성분 */
+  kept: string[];
+  /** 쓰던 그 제품의 어디에도 같은 역할이 없던 성분 */
+  added: string[];
+  /** 쓰던 그 제품에는 있지만 이 제품의 주요 성분에는 없는 것 */
+  lost: string[];
+  /** 사려는 것으로 담은 제품인지 */
+  wanted: boolean;
+};
+
+/**
+ * 충분해도 갈아타려는 사람에게 보여 줄 제품. 쓰던 제품마다 같은 종류에서 찾는다.
+ * 바꾼 뒤에도 고른 목적과 관련된 역할이 하나도 빠지지 않는 것만 고른다. 빠지는 다른 성분은 숨기지 않고 알린다.
+ * 사려는 것으로 담은 제품, 목적에 맞는 성분을 새로 더하는 것, 더해지는 것이 빠지는 것보다 많은 것, 정가가 낮은 것 순서
+ */
+export function findSwitches(request: RecommendRequest & { wantedIds: string[] }, data: RecommendData): SwitchPick[] {
+  const { budget, categories = [], ownedIds, wantedIds, goals, avoidFragrance } = request;
+  const isEnough = (ids: string[]) =>
+    judge({ ownedIds: ids, wantedIds: [], goals, avoidFragrance }, data).conclusion === "충분해요";
+  const enoughNow = isEnough(ownedIds);
+  const used = new Set<string>();
+  // 하나만 쓰고 있으면 비교해 볼 수 있게 두 개, 여러 개면 제품마다 하나씩
+  const each = ownedIds.length === 1 ? 2 : 1;
+
+  const picks = data.products
+    .filter((p) => ownedIds.includes(p.id))
+    .flatMap((current) => {
+      const rest = ownedIds.filter((id) => id !== current.id);
+      const candidates = data.products.filter((p) => {
+        if (ownedIds.includes(p.id) || p.category !== current.category) return false;
+        if (p.ingredient_status !== "전체 확인" || !isComparable(p, data)) return false;
+        // 직접 담은 제품에는 예산과 종류를 다시 따지지 않는다
+        if (wantedIds.includes(p.id)) return true;
+        return (
+          (budget === null || (p.regular_price !== null && p.regular_price <= budget)) &&
+          (categories.length === 0 || categories.includes(p.category ?? ""))
+        );
+      });
+      const keepsGoals = (id: string) => {
+        const after = [...rest, id];
+        const [back] = judge({ ownedIds: after, wantedIds: [current.id], goals, avoidFragrance: false }, data).items;
+        return !back.comparison?.added.some((a) => a.forGoals.length > 0) && (!enoughNow || isEnough(after));
+      };
+      return judge(
+        { ownedIds: [current.id], wantedIds: candidates.map((p) => p.id), goals, avoidFragrance },
+        data,
+      )
+        .items.flatMap(({ productId, comparison }) => {
+          // 향료, 같은 처방은 비교한 내용이 없다. 쓰던 다른 제품과 처방이 같은 것으로도 바꾸지 않는다
+          if (!comparison || rest.some((id) => formulaOf(id, data) === formulaOf(productId, data))) return [];
+          const fresh = comparison.added.filter((a) => a.ownedElsewhere === null);
+          return {
+            productId,
+            insteadOf: current.id,
+            kept: comparison.owned.flatMap((o) => o.inThisProduct),
+            added: fresh.flatMap((a) => a.ingredients),
+            lost: comparison.owned.filter((o) => o.inThisProduct.length === 0).flatMap((o) => o.ingredients),
+            wanted: wantedIds.includes(productId),
+            forGoals: fresh.filter((a) => a.forGoals.length > 0).length,
+            price: data.products.find((p) => p.id === productId)?.regular_price ?? Number.MAX_SAFE_INTEGER,
+          };
+        })
+        .filter(({ productId }) => findOwnedForGoals([productId], goals, data).length > 0)
+        // 빠지기만 하고 더해지는 것이 없으면 바꿀 까닭이 없다. 직접 담은 제품은 비교해 볼 수 있게 남긴다
+        .filter(({ wanted, added, lost }) => wanted || added.length > 0 || lost.length === 0)
+        .sort(
+          (a, b) =>
+            Number(b.wanted) - Number(a.wanted) ||
+            b.forGoals - a.forGoals ||
+            b.added.length - b.lost.length - (a.added.length - a.lost.length) ||
+            a.lost.length - b.lost.length ||
+            a.price - b.price ||
+            (a.productId < b.productId ? -1 : 1),
+        )
+        .filter(({ productId }) => !used.has(productId) && keepsGoals(productId))
+        .slice(0, each)
+        .map(({ productId, insteadOf, kept, added, lost, wanted }) => {
+          used.add(productId);
+          return { productId, insteadOf, kept, added, lost, wanted };
+        });
+    });
+  return picks.toSorted((a, b) => Number(b.wanted) - Number(a.wanted)).slice(0, data.switchMax);
+}
+
+const formulaOf = (id: string, data: RecommendData) => data.products.find((p) => p.id === id)?.formula_id;
+
+/** 꼭 필요하지는 않지만, 하나 더 산다면 그나마 맞는 제품 */
+export type ExtraPick = {
+  productId: string;
+  /** 쓰던 제품의 어디에도 같은 역할이 없는 성분 */
+  added: string[];
+  /** 고른 목적과 관련된 성분 중 쓰던 제품에 이미 있거나 비슷한 것이 있는 것 */
+  related: string[];
+  /** 쓰던 것에 없는 종류인지 */
+  newKind: boolean;
+};
+
+/**
+ * 살 것이 없을 때 "그래도 하나 더 산다면"으로 보여 줄 제품. 예산, 종류, 향료 조건은 그대로 지킨다.
+ * 목적과 관련된 성분이 있으면서, 쓰던 것에 없는 성분이나 없는 종류인 것만 고른다. 그런 것이 없으면 비워 둔다.
+ * 목적에 맞는 성분을 새로 더하는 것, 다른 성분이라도 새로 더하는 것, 종류만 다른 것 순서이고,
+ * 같으면 없는 종류, 덜 겹치는 것, 정가가 낮은 것 순서
+ */
+export function findExtras(request: RecommendRequest & { wantedIds: string[] }, data: RecommendData): ExtraPick[] {
+  const { budget, categories = [], ownedIds, wantedIds, goals, avoidFragrance } = request;
+  if (ownedIds.length === 0) return [];
+  const products = new Map(data.products.map((p) => [p.id, p]));
+  const kindOf = (id: string) => products.get(id)?.category ?? "";
+  const ownedKinds = ownedIds.map(kindOf);
+  const candidates = data.products.filter(
+    (p) =>
+      !ownedIds.includes(p.id) &&
+      !wantedIds.includes(p.id) &&
+      p.ingredient_status === "전체 확인" &&
+      isComparable(p, data) &&
+      (budget === null || (p.regular_price !== null && p.regular_price <= budget)) &&
+      (categories.length === 0 || categories.includes(p.category ?? "")),
+  );
+  const judged = judge({ ownedIds, goals, avoidFragrance, wantedIds: candidates.map((p) => p.id) }, data).items;
+  const ranked = judged
+    .flatMap(({ productId, comparison }) => {
+      // 향료, 같은 처방, 비교 못 함은 비교한 내용이 없다
+      if (!comparison) return [];
+      const fresh = comparison.added.filter((a) => a.ownedElsewhere === null);
+      const added = fresh.flatMap((a) => a.ingredients);
+      const forGoals = findOwnedForGoals([productId], goals, data);
+      const newKind = !ownedKinds.includes(kindOf(productId));
+      if (forGoals.length === 0 || (added.length === 0 && !newKind)) return [];
+      return {
+        productId,
+        added,
+        related: forGoals.filter((name) => !added.includes(name)),
+        newKind,
+        tier: fresh.some((a) => a.forGoals.length > 0) ? 0 : added.length > 0 ? 1 : 2,
+        shared: comparison.owned.filter((o) => o.inThisProduct.length > 0).length,
+        price: products.get(productId)?.regular_price ?? Number.MAX_SAFE_INTEGER,
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.tier - b.tier ||
+        Number(b.newKind) - Number(a.newKind) ||
+        a.shared - b.shared ||
+        a.price - b.price ||
+        (a.productId < b.productId ? -1 : 1),
+    );
+  // 비슷한 것만 나란히 나오지 않게, 다른 종류를 먼저 넣는다
+  const firstOfKind = ranked.filter((a, i) => ranked.findIndex((b) => kindOf(b.productId) === kindOf(a.productId)) === i);
+  return [...firstOfKind, ...ranked.filter((a) => !firstOfKind.includes(a))]
+    .slice(0, data.extraMax)
+    .map(({ productId, added, related, newKind }) => ({ productId, added, related, newKind }));
 }
 
 export function recommend(request: RecommendRequest, data: RecommendData): RecommendResult {

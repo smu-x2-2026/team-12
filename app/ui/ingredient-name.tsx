@@ -25,7 +25,7 @@ export function IngredientName({ name }: { name: string }) {
           <span className="text-[0.85em] font-semibold whitespace-nowrap">({info.goodFor.join("·")})</span>
         </>
       }
-      className="-my-2 py-2 text-left font-[inherit] wrap-anywhere text-brand hover:text-brand-dark hover:underline"
+      className="-my-2 py-2 text-left font-[inherit] wrap-anywhere whitespace-normal text-brand hover:text-brand-dark hover:underline"
     >
       <p className="text-lg font-extrabold">{name}</p>
       <p className="mt-1 font-bold text-brand-dark">{info.goodFor.join(", ")} 고민에 써요</p>
@@ -53,10 +53,24 @@ export function IngredientName({ name }: { name: string }) {
 
 /** 쉼표로 이어 쓴 성분 이름들 */
 export function IngredientNames({ names }: { names: string[] }) {
-  return names.map((name, i) => (
-    <Fragment key={name}>
-      {i > 0 && ", "}
-      <IngredientName name={name} />
-    </Fragment>
-  ));
+  const info = useContext(InfoContext);
+  return names.map((name, i) => {
+    const last = i === names.length - 1;
+    return (
+      <Fragment key={name}>
+        {last || !info[name] ? (
+          <>
+            <IngredientName name={name} />
+            {!last && ","}
+          </>
+        ) : (
+          // 누르는 이름 뒤의 쉼표가 다음 줄 맨 앞으로 넘어가지 않게 이름에 붙여 둔다
+          <span className="whitespace-nowrap">
+            <IngredientName name={name} />,
+          </span>
+        )}
+        {!last && " "}
+      </Fragment>
+    );
+  });
 }

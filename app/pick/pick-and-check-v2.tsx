@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useEffectEvent, useMemo, useState, useTransition } from "react";
-import type { CheckRequest, CheckResult, ProductSummary } from "@/lib/check-types";
+import type { CheckRequest, CheckResult, HiddenProduct, ProductSummary } from "@/lib/check-types";
 import { readSaved } from "@/lib/saved";
 import { save, useSavedText } from "../ui/saved-store";
 import { runCheck } from "./actions";
-import { PickForm, STEPS } from "./pick-form";
-import { ResultView } from "./result-view";
+import { PickForm, STEPS } from "./pick-form-v2";
+import { ResultView } from "./result-view-v2";
 
 /** 방문 기록에 적어 둔 단계. 없거나 이상하면 첫 단계 */
 const stepOf = (state: { pickStep?: unknown } | null) =>
@@ -14,6 +14,7 @@ const stepOf = (state: { pickStep?: unknown } | null) =>
 
 type Props = {
   products: ProductSummary[];
+  hiddenProducts: HiddenProduct[];
   categories: string[];
   goals: string[];
   goalHints: Record<string, string>;
@@ -22,7 +23,7 @@ type Props = {
   sample: CheckRequest;
 };
 
-export function PickAndCheck({ products, categories, goals, goalHints, maxGoals, budgets, sample }: Props) {
+export function PickAndCheck({ products, hiddenProducts, categories, goals, goalHints, maxGoals, budgets, sample }: Props) {
   const savedText = useSavedText();
   const saved = useMemo(
     () => readSaved(savedText, { productIds: products.map((p) => p.id), goals, maxGoals, budgets, categories }),
@@ -118,6 +119,7 @@ export function PickAndCheck({ products, categories, goals, goalHints, maxGoals,
   return (
     <PickForm
       products={products}
+      hiddenProducts={hiddenProducts}
       categories={categories}
       goals={goals}
       goalHints={goalHints}

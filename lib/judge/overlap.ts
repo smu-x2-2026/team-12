@@ -57,6 +57,9 @@ export type Rule =
   | "이미 있는 역할"
   | "목적과 다름";
 
+/** 쓰던 제품에 이미 있어서 보류하는 규칙 */
+const OVERLAP_RULES: Rule[] = ["쓰던 것과 같은 처방", "역할 겹침", "이미 있는 역할"];
+
 /** 판단에 쓴 역할과 성분 */
 export type Evidence = { role: string; label: string; ingredients: string[] };
 
@@ -90,7 +93,7 @@ export type JudgedProduct = {
 export type Savings = { amount: number; unknownPriceCount: number };
 
 export type JudgeResult = {
-  conclusion: "충분해요" | "추천 있음" | "비교 못 함" | "더 확인" | "찾지 못함" | "목록에서 찾기";
+  conclusion: "충분해요" | "추천 있음" | "비교 못 함" | "더 확인" | "찾지 못함" | "조건과 다름" | "목록에서 찾기";
   /** "목록에서 찾기"는 추천(F4)이 정하므로 비워 둔다 */
   headline: string | null;
   items: JudgedProduct[];
@@ -423,9 +426,17 @@ export function judge(selection: Selection, data: JudgeData): JudgeResult {
     if (has("더 확인")) return { conclusion: "더 확인", headline: "더 확인해야 할 제품이 있어요" };
     // 쓰던 것이 없는데 "지금 있는 것"이라고 말할 수는 없다
     // 향료 때문에 보류한 선크림도 "지금 있는 것"으로 대신할 수 있는 것은 아니다
-    return owned.length > 0 && !wanted.some(isNewSunscreen)
-      ? { conclusion: "충분해요", headline: ENOUGH }
-      : { conclusion: "찾지 못함", headline: "조건에 맞는 제품을 찾지 못했어요" };
+    if (owned.length === 0 || wanted.some(isNewSunscreen)) {
+      return { conclusion: "찾지 못함", headline: "조건에 맞는 제품을 찾지 못했어요" };
+    }
+    // 겹치는 것이 하나도 없으면, 고른 조건과 달라서 보류한 것이지 지금 있는 것으로 충분한 것은 아니다
+    if (items.some(({ rule }) => OVERLAP_RULES.includes(rule)) || selection.goals.every(isEnough)) {
+      return { conclusion: "충분해요", headline: ENOUGH };
+    }
+    return {
+      conclusion: "조건과 다름",
+      headline: items.some(({ rule }) => rule === "향료") ? "담은 제품은 고른 조건에 맞지 않아요" : "담은 제품은 고른 목적과 달라요",
+    };
   };
 
   const heldIds = new Set(items.filter((i) => i.verdict === "보류").map((i) => i.productId));

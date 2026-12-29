@@ -234,19 +234,20 @@ test("핵심 성분과 보지 않는 성분은 모두 성분 사전에 있는 �
 
 const SUNSCREEN = { category: "선크림" };
 const held = [
-  { rule: "역할 겹침", ingredients: ["정제수", "판테놀(2%)", "나이아신아마이드(2%)"], goals: ["피부 장벽"] },
-  { rule: "이미 있는 역할", ingredients: ["정제수", "판테놀(2%)"], goals: ["피부 장벽"] },
-  { rule: "목적과 다름", ingredients: ["정제수", "판테놀(2%)"], goals: ["톤·잡티"] },
+  { rule: "역할 겹침", ingredients: ["정제수", "판테놀(2%)", "나이아신아마이드(2%)"], goals: ["피부 장벽"], conclusion: "충분해요" },
+  { rule: "이미 있는 역할", ingredients: ["정제수", "판테놀(2%)"], goals: ["피부 장벽"], conclusion: "충분해요" },
+  // 겹쳐서가 아니라 목적과 달라서 보류한 것이므로 충분하다고 하지 않는다(2026-12-29)
+  { rule: "목적과 다름", ingredients: ["정제수", "판테놀(2%)"], goals: ["톤·잡티"], conclusion: "조건과 다름" },
 ];
 
 test("쓰던 것에 선크림이 없으면, 성분만 보고 선크림을 보류하지 않는다", () => {
-  for (const { rule, ingredients, goals } of held) {
+  for (const { rule, ingredients, goals, conclusion } of held) {
     const serum = example("세럼", { ingredients });
     const part = { ownedIds: ["세럼"], wantedIds: ["사려는 것"], goals };
     // 선크림이 아니면 지금처럼 보류한다
     const cream = runWith([serum, example("사려는 것", { ingredients, category: "크림" })], part);
     assert.deepEqual(verdicts(cream), { "사려는 것": `보류/${rule}` });
-    assert.equal(cream.conclusion, "충분해요");
+    assert.equal(cream.conclusion, conclusion);
 
     const sun = runWith([serum, example("사려는 것", { ingredients, ...SUNSCREEN })], part);
     assert.deepEqual(verdicts(sun), { "사려는 것": "추천/자외선 차단" }, rule);
@@ -257,13 +258,13 @@ test("쓰던 것에 선크림이 없으면, 성분만 보고 선크림을 보류
 });
 
 test("쓰던 것에 선크림이 있으면 선크림끼리 비교해 보류한다", () => {
-  for (const { rule, ingredients, goals } of held) {
+  for (const { rule, ingredients, goals, conclusion } of held) {
     const r = runWith(
       [example("쓰던 선크림", { ingredients, ...SUNSCREEN }), example("사려는 것", { ingredients, ...SUNSCREEN })],
       { ownedIds: ["쓰던 선크림"], wantedIds: ["사려는 것"], goals },
     );
     assert.deepEqual(verdicts(r), { "사려는 것": `보류/${rule}` });
-    assert.equal(r.conclusion, "충분해요");
+    assert.equal(r.conclusion, conclusion);
   }
 });
 

@@ -26,11 +26,15 @@ export function Tip({ label, trigger, triggerLabel, className, children }: Props
   // 창은 누른 곳에 맞춰 둔다. 화면이 움직이면 자리가 어긋나므로 닫는다
   useEffect(() => {
     if (!open) return;
-    const close = () => boxRef.current?.hidePopover();
-    window.addEventListener("scroll", close, { passive: true });
+    const close = (event: Event) => {
+      // 작은 창 안의 글을 내려 읽을 때는 닫지 않는다
+      if (event.target !== boxRef.current) boxRef.current?.hidePopover();
+    };
+    // 제품 목록처럼 화면 안에서 따로 움직이는 칸도 알아채야 한다
+    window.addEventListener("scroll", close, { passive: true, capture: true });
     window.addEventListener("resize", close);
     return () => {
-      window.removeEventListener("scroll", close);
+      window.removeEventListener("scroll", close, { capture: true });
       window.removeEventListener("resize", close);
     };
   }, [open]);
@@ -71,7 +75,7 @@ export function Tip({ label, trigger, triggerLabel, className, children }: Props
         aria-label={label}
         onBeforeToggle={(event) => event.newState === "open" && place()}
         onToggle={(event) => setOpen(event.newState === "open")}
-        className="fixed right-auto m-0 overflow-y-auto rounded-lg border-2 border-navy bg-white p-4 text-left text-base font-normal text-ink"
+        className="fixed right-auto m-0 overflow-y-auto rounded-lg border-2 border-navy bg-white p-4 text-left text-base font-normal whitespace-normal text-ink"
       >
         <button
           type="button"

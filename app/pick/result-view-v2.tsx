@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { CheckRequest, CheckResult, ProductDetail, ProductSummary, ResultCard } from "@/lib/check-types";
 import { explain } from "@/lib/explain";
-import { formatBudget, formatGoals, formatRegularPrice, formatWon } from "@/lib/format";
+import { formatBudget, formatGoals, formatRegularPrice, formatWon, splitVolume } from "@/lib/format";
 import { NOTE_ESTIMATED, type Comparison, type Verdict } from "@/lib/judge/overlap";
 import type { GoalGap } from "@/lib/judge/recommend";
 import { CartButton } from "../ui/cart";
@@ -187,6 +187,8 @@ export function ResultView({ products, result, request, isSample, onBack }: Prop
         ) : (
           <>
             <Needless result={result} heldCount={held.length} />
+            <Switches items={result.switches} />
+            <Extras items={result.extras} enough={result.enough} />
             {[others, held].map(
               (group) =>
                 group.length > 0 && (
@@ -248,6 +250,8 @@ function toText(result: CheckResult, goals: string[], isSample: boolean): string
     `관리 목적: ${formatGoals(goals)}`,
     ...result.cards.map((card) => `- ${card.verdict}: ${card.brand} ${card.name} (${formatWon(card.price)}) ${card.reason}`),
     ...(result.ownedIngredients.length > 0 ? [`이미 쓰고 있는 성분: ${result.ownedIngredients.map(({ name }) => name).join(", ")}`] : []),
+    ...result.switches.map((s) => `- 갈아탄다면: ${s.insteadOf.brand} ${s.insteadOf.name} 대신 ${s.brand} ${s.name} (${formatWon(s.price)})`),
+    ...result.extras.map((extra) => `- ${extrasTitle(result.enough)}: ${extra.brand} ${extra.name} (${formatWon(extra.price)})`),
     ...(result.needless.length > 0 ? [`사지 않아도 되는 제품: ${result.needless.length}개`] : []),
     ...(savings ? [`아낄 수 있는 금액: ${formatWon(savings.amount)} (정가 기준)`] : []),
     "공개된 전성분을 비교한 참고 정보예요.",
@@ -321,10 +325,10 @@ function GapLine({ gap, showRank }: { gap: GoalGap; showRank: boolean }) {
 }
 
 /** 쓰던 제품이 있어 사지 않아도 되는 성분과 제품. 우리 앱이 가장 잘하는 일이라 추천보다 먼저 보여 준다 */
-function Needless({ result, heldCount }: { result: CheckResult; heldCount: number }) {
-  const { ownedIngredients, needless, owned, cards } = result;
+export function Needless({ result, heldCount }: { result: CheckResult; heldCount: number }) {
+  const { ownedIngredients, needless, owned, cards, extras, switches } = result;
   // 보여 줄 제품 카드가 있으면 카드가 밀려나지 않게 짧게 줄인다
-  const short = cards.length > 0;
+  const short = cards.length + extras.length + switches.length > 0;
   if (owned.length === 0) return null;
   const overlapping = needless.filter(({ why }) => why !== "목적과 다름");
   const offGoal = needless.filter(({ why }) => why === "목적과 다름");
@@ -340,9 +344,9 @@ function Needless({ result, heldCount }: { result: CheckResult; heldCount: numbe
           <button
             type="button"
             onClick={() => document.getElementById("held")?.scrollIntoView()}
-            className="min-h-11 font-bold text-brand-dark underline underline-offset-4"
+            className="min-h-11 font-bold text-brand-dark"
           >
-            까닭 보기
+            이유 보기
           </button>
         </p>
       )}
@@ -353,9 +357,10 @@ function Needless({ result, heldCount }: { result: CheckResult; heldCount: numbe
           : "쓰던 제품에서 비교할 주요 성분을 찾지 못했어요."}
       </p>
       {short ? (
-        <p className="mt-2 leading-loose font-bold">
+        // 성분 설명 창이 칸(div)이라 문단(p) 안에 넣을 수 없다
+        <div className="mt-2 leading-loose font-bold">
           <IngredientNames names={ownedIngredients.map(({ name }) => name)} />
-        </p>
+        </div>
       ) : (
         <ul className="mt-1 divide-y divide-hold-line">
           {ownedIngredients.map(({ name, products }) => (
@@ -370,6 +375,127 @@ function Needless({ result, heldCount }: { result: CheckResult; heldCount: numbe
       )}
       <NeedlessList title="쓰던 제품과 겹치는 제품" items={overlapping} folded={short} />
       <NeedlessList title="고른 목적과 맞지 않는 제품" items={offGoal} folded={short} />
+    </section>
+  );
+}
+
+/** 갈아탈지 정할 때 가장 먼저 볼 한 줄 */
+function switchSummary({ added, lost }: CheckResult["switches"][number]): string {
+  if (lost.length === 0) {
+    return added.length > 0
+      ? "지금 쓰는 주요 성분과 같거나 비슷한 성분이 모두 있고, 새 성분이 더해져요."
+      : "지금 쓰는 것과 주요 성분이 비슷해요. 가격과 용량을 보고 고르세요.";
+  }
+  return added.length > 0 ? "새 성분이 더해지는 대신 빠지는 성분이 있어요." : "빠지는 성분이 있어요.";
+}
+
+/** 용량이 다르면 정가만 견주어 싸다고 할 수 없으므로 함께 적는다 */
+function priceChange(from: ProductSummary, to: ProductSummary): string {
+  const [a, b] = [splitVolume(from.name).volume, splitVolume(to.name).volume];
+  const volume = a && b && a !== b ? ` 용량은 ${a} → ${b}로 달라요.` : "";
+  if (from.price === null || to.price === null) return `가격을 몰라 견주지 못했어요.${volume}`;
+  const gap = to.price - from.price;
+  const price = gap === 0 ? "정가가 같아요." : `정가가 ${formatWon(Math.abs(gap))} ${gap > 0 ? "더 비싸요" : "더 싸요"}.`;
+  return price + volume;
+}
+
+/** 충분해도 갈아타려는 사람에게 보여 준다. 고르는 것을 도우려고 바꾸면 달라지는 것을 나란히 적는다 */
+export function Switches({ items }: { items: CheckResult["switches"] }) {
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby="switch-title" className="mt-5 rounded-xl border border-brand-line bg-brand-soft px-4 pt-4 pb-1">
+      <h2 id="switch-title" className="text-xl font-extrabold text-brand-dark">
+        갈아타고 싶다면
+      </h2>
+      <p className="mt-1 text-sm text-ink-sub">바꿔도 고른 목적과 관련된 성분은 남아요. 지금 것을 다 쓰고 바꿔도 늦지 않아요.</p>
+      <ul className="mt-1 divide-y divide-brand-line">
+        {items.map((product) => {
+          const { id, insteadOf, kept, added, lost, wanted } = product;
+          const rows = [
+            { title: "그대로", names: kept, color: "" },
+            { title: "더해져요", names: added, color: "text-brand-dark" },
+            { title: "빠져요", names: lost, color: "text-hold" },
+          ];
+          return (
+            <li key={id} className="py-4">
+              <p className="text-sm text-ink-sub">
+                지금 쓰는 <strong className="text-ink">{insteadOf.brand} {insteadOf.name}</strong> 대신
+              </p>
+              <h3 className="mt-2 space-y-1">
+                <Brand product={product} />
+                <ProductName product={product} />
+              </h3>
+              <div className="mt-1">
+                <Price product={product} />
+              </div>
+              {wanted && <p className="mt-1 text-sm font-bold text-brand-dark">사려는 것에 담은 제품이에요</p>}
+              <p className="mt-2 font-bold">{switchSummary(product)}</p>
+              <dl className="mt-2 divide-y divide-brand-line border-y border-brand-line bg-white px-3 text-sm">
+                {rows.map(({ title, names, color }) => (
+                  <div key={title} className="flex gap-3 py-2.5">
+                    <dt className={`w-16 shrink-0 font-bold ${color}`}>{title}</dt>
+                    <dd className="min-w-0 leading-loose font-semibold wrap-anywhere">
+                      {names.length > 0 ? <IngredientNames names={names} /> : <span className="text-ink-sub">없음</span>}
+                    </dd>
+                  </div>
+                ))}
+                <div className="flex gap-3 py-2.5">
+                  <dt className="w-16 shrink-0 font-bold">가격</dt>
+                  <dd className="min-w-0">{priceChange(insteadOf, product)}</dd>
+                </div>
+              </dl>
+              <details>
+                <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-brand-dark">근거 보기</summary>
+                <Ingredients product={product} />
+              </details>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+const extrasTitle = (enough: boolean) => (enough ? "그래도 하나 더 산다면" : "고른 목적에 맞는 걸 찾는다면");
+
+/** 추천할 것이 없을 때만 나온다. 결론이 "충분해요"면 꼭 필요한 것은 아니라고 먼저 말한다 */
+export function Extras({ items, enough }: { items: CheckResult["extras"]; enough: boolean }) {
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby="extras-title" className="mt-5 rounded-xl border border-brand-line bg-white px-4 pt-4 pb-1">
+      <h2 id="extras-title" className="text-xl font-extrabold text-brand-dark">
+        {extrasTitle(enough)}
+      </h2>
+      <p className="mt-1 text-sm text-ink-sub">
+        {enough ? "꼭 필요하진 않아요. 고른 목적에 그나마 맞는 제품이에요." : "담은 제품 대신 볼 만한, 고른 목적과 관련된 성분이 있는 제품이에요."}
+      </p>
+      <ul className="mt-1 divide-y divide-line">
+        {items.map((product) => {
+          const { id, category, added, related, newKind } = product;
+          return (
+            <li key={id} className="py-4">
+              <h3 className="space-y-1">
+                <Brand product={product} />
+                <ProductName product={product} />
+              </h3>
+              <div className="mt-1 mb-2">
+                <Price product={product} />
+              </div>
+              {added.length > 0 && <IngredientRows names={added} label="새로 더해짐" tone="new" />}
+              {related.length > 0 && (
+                <div className={added.length > 0 ? "-mt-px" : ""}>
+                  <IngredientRows names={related} label="쓰던 것과 비슷" tone="have" />
+                </div>
+              )}
+              {newKind && <p className="mt-2 text-sm font-semibold">쓰던 것에 없는 종류예요: {category}</p>}
+              <details className="mt-1">
+                <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-brand-dark">근거 보기</summary>
+                <Ingredients product={product} />
+              </details>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

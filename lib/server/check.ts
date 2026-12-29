@@ -1,10 +1,10 @@
 // 화면이 보낸 선택을 판정하고, 화면에 보여 줄 값으로 바꾼다. 서버에서만 쓴다.
-import type { CheckRequest, CheckResult, NeedlessProduct, ProductDetail, ProductSummary, ResultCard } from "../check-types.ts";
+import type { CheckRequest, CheckResult, ExtraProduct, NeedlessProduct, ProductDetail, ProductSummary, ResultCard, SwitchProduct } from "../check-types.ts";
 import { explain } from "../explain.ts";
 import { findCombinations } from "../judge/combinations.ts";
 import { FRAGRANCE_ROLE, readIngredients } from "../judge/ingredients.ts";
 import { isComparable, judge, listOwnedIngredients, type JudgedProduct, type Verdict } from "../judge/overlap.ts";
-import { findNeedless, recommend } from "../judge/recommend.ts";
+import { findExtras, findNeedless, findSwitches, recommend } from "../judge/recommend.ts";
 import { loadCombinations } from "./combinations.ts";
 import { loadJudgeData, type CatalogProduct } from "./judge-data.ts";
 
@@ -29,6 +29,7 @@ function summarize(p: CatalogProduct): ProductSummary {
     priceCheckedAt: p.price_checked_at,
     status: p.ingredient_status,
     hasFragrance: readProduct(p).some((i) => i.role === FRAGRANCE_ROLE),
+    mainIngredients: listOwnedIngredients([p.id], loadJudgeData()).map(({ name }) => name),
   };
   summaries.set(p, summary);
   return summary;
@@ -39,6 +40,8 @@ export function getPickOptions() {
   return {
     // 비교할 수 없는 제품은 담아도 결과가 나오지 않으므로 처음부터 보여 주지 않는다
     products: data.products.filter((p) => isComparable(p, data)).map(summarize),
+    // 검색했을 때 "없는 제품"이라고 잘못 알리지 않으려고 이름만 보낸다
+    hiddenProducts: data.products.filter((p) => !isComparable(p, data)).map(({ brand, name }) => ({ brand, name })),
     categories: data.categories,
     goals: Object.keys(data.goalRoles),
     goalHints: data.goalHints,
@@ -140,6 +143,21 @@ export function check(request: CheckRequest): CheckResult {
     products: productIds.map(toName),
   }));
 
+  /** 살 것이 없을 때만 부른다. 여기서 보여 준 제품은 "안 사도 되는 제품"에 넣지 않는다 */
+  const withExtras = (): Pick<CheckResult, "switches" | "extras" | "needless"> => {
+    const switches = findSwitches(request, data).map(
+      ({ productId, insteadOf, ...change }): SwitchProduct => ({
+        ...toDetail(productId), insteadOf: summarize(find(insteadOf)), ...change,
+      }),
+    );
+    const switchIds = switches.map(({ id }) => id);
+    const extras = findExtras({ ...request, wantedIds: [...request.wantedIds, ...switchIds] }, data).map(
+      ({ productId, ...why }): ExtraProduct => ({ ...toDetail(productId), ...why }),
+    );
+    const shown = [...switches, ...extras].map(({ id }) => id);
+    return { switches, extras, needless: needless.filter(({ id }) => !shown.includes(id)) };
+  };
+
   const recommendFrom = (leftOut: CheckResult["leftOut"]): CheckResult => {
     const result = recommend(request, data);
     return {
@@ -153,7 +171,7 @@ export function check(request: CheckRequest): CheckResult {
       gaps: result.gaps,
       sunscreenCount: 0,
       ownedIngredients: ownedMain,
-      needless,
+      ...(result.items.length === 0 ? withExtras() : { switches: [], extras: [], needless }),
       leftOut,
       savings: null,
     };
@@ -195,7 +213,7 @@ export function check(request: CheckRequest): CheckResult {
     gaps: [],
     sunscreenCount: suns.length,
     ownedIngredients: ownedMain,
-    needless,
+    ...(result.conclusion === "충분해요" || result.conclusion === "조건과 다름" ? withExtras() : { switches: [], extras: [], needless }),
     leftOut,
     savings: held.length > 0 && !recommendOnly ? { ...result.savings, checkedAt: checkedAt ?? null } : null,
   };
