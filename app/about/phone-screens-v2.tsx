@@ -282,12 +282,12 @@ function InfoBox({ name, info }: { name: string; info: IngredientInfo }) {
 }
 
 function Summary({ result, request }: { result: CheckResult; request: CheckRequest }) {
-  const { savings, cards, enough, mode } = result;
+  const { savings, cards, enough, otherKind, mode } = result;
   const count = (verdict: Verdict) => cards.filter((card) => card.verdict === verdict).length;
   const held = count("보류");
   const rows = [
     enough
-      ? { label: "더 살 것", value: "충분해요", color: "text-good" }
+      ? { label: "더 살 것", value: otherKind ? "없는 종류만" : "충분해요", color: "text-good" }
       : { label: "비교 결과", value: `추천 ${count("추천")}개${held > 0 ? `, 보류 ${held}개` : ""}`, color: "text-brand-dark" },
     {
       label: "관리 목적",

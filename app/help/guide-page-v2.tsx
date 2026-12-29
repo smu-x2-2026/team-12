@@ -47,7 +47,7 @@ type StepsProps = Omit<Props, "budgets" | "categories"> &
  * 예산과 종류를 주면 담기 화면의 다섯 창을 모두 보여 주고, 안 주면 그 둘을 뺀 짧은 네 단계만 보여 준다.
  */
 export function GuideSteps({ goals, budgets, categories, owned, wanted, wide = false, className }: StepsProps) {
-  const goal = { art: <GoalArt goals={goals} />, text: <><Key>피부 고민</Key>을 눌러요.</> };
+  const goal = { art: <GoalArt goals={goals} />, text: <><Key>관리 목적</Key>을 눌러요.</> };
   const own = { art: <PickArt product={owned} list="쓰던 것" />, text: <><Key>지금 쓰는 제품</Key>을 담아요.</> };
   const want = <PickArt product={wanted} list="사려는 것" />;
   const steps =

@@ -106,6 +106,8 @@ export type CheckResult = {
   mode: "판정" | "추천";
   enough: boolean;
   headline: string;
+  /** 충분하지만, 보류한 것 중에 쓰던 것에 없는 종류가 있다 */
+  otherKind: boolean;
   cards: ResultCard[];
   /** 담은 "쓰던 것"의 성분 */
   owned: ProductDetail[];

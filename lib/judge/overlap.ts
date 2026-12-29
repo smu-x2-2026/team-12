@@ -101,6 +101,8 @@ export type JudgeResult = {
 };
 
 export const ENOUGH = "지금 있는 것으로 충분해요";
+/** 성분은 이미 있지만, 담은 제품이 쓰던 것에 없는 종류일 때 */
+export const ENOUGH_OTHER_KIND = "성분은 이미 있어요. 종류가 필요할 때만 사세요";
 export const POSITION_UNKNOWN = "위치를 몰라 비교하지 못했어요";
 export const NEW_SUNSCREEN = "쓰던 것에 자외선을 막는 선크림이 없어서, 성분이 겹치거나 고른 목적과 달라도 보류하지 않았어요";
 const NOTE_PARTIAL = "일부 성분만 보고 비교했어요";

@@ -264,12 +264,12 @@ function toText(result: CheckResult, goals: string[], isSample: boolean): string
 
 /** 맨 위 요약. "더 살 것: 충분해요"처럼 항목을 먼저, 답을 나중에 쓴다 */
 function Summary({ result, request }: { result: CheckResult; request: CheckRequest }) {
-  const { savings, cards, enough, mode } = result;
+  const { savings, cards, enough, otherKind, mode } = result;
   const count = (verdict: Verdict) => cards.filter((card) => card.verdict === verdict).length;
   const held = count("보류");
   const rows = [
     enough
-      ? { label: "더 살 것", value: "충분해요", color: "text-good" }
+      ? { label: "더 살 것", value: otherKind ? "없는 종류만" : "충분해요", color: "text-good" }
       : {
           label: "비교 결과",
           value: `추천 ${count("추천")}개${held > 0 ? `, 보류 ${held}개` : ""}`,

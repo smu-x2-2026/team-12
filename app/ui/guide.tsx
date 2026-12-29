@@ -132,18 +132,19 @@ export function SubmitArt() {
 }
 
 const VERDICTS = [
-  { name: "보류", color: "text-hold", text: "안 사도 돼요" },
+  { name: "보류", color: "text-hold", text: "쓰던 것과 성분이 겹치거나 고른 목적과 안 맞아요" },
   { name: "추천", color: "text-brand", text: "없는 성분을 더해 줘요" },
   { name: "충분해요", color: "text-good", text: "지금 있는 것으로 돼요" },
+  { name: "없는 종류만", color: "text-good", text: "성분은 이미 있어요. 쓰던 것에 없는 종류가 필요할 때만 사요" },
 ];
 
-/** 결과에 나오는 세 가지 말의 뜻 */
+/** 결과에 나오는 말의 뜻 */
 export function VerdictList() {
   return (
     <dl className="divide-y divide-line border-y border-line">
       {VERDICTS.map(({ name, color, text }) => (
         <div key={name} className="flex items-baseline gap-3 py-2">
-          <dt className={`w-20 shrink-0 font-extrabold ${color}`}>{name}</dt>
+          <dt className={`w-24 shrink-0 font-extrabold ${color}`}>{name}</dt>
           <dd>{text}</dd>
         </div>
       ))}

@@ -345,10 +345,14 @@ test("성분이 겹쳐 보류한 제품이 쓰던 것에 없는 종류면, 종�
   let noted = 0;
   for (const goal of goals) for (const o of some) for (const w of some) {
     if (o.id === w.id) continue;
-    const [card] = check({ ownedIds: [o.id], wantedIds: [w.id], goals: [goal], avoidFragrance: false, budget: null }).cards;
+    const result = check({ ownedIds: [o.id], wantedIds: [w.id], goals: [goal], avoidFragrance: false, budget: null });
+    const [card] = result.cards;
     const overlaps = card.verdict === "보류" && ["역할 겹침", "이미 있는 역할"].includes(card.rule);
     const { kindNote, text } = explain(card, [goal], true);
     assert.equal(kindNote !== undefined, overlaps && o.category !== w.category, `${goal} ${o.id} ${w.id}`);
+    // 맨 위 결론도 카드와 같은 말을 한다
+    assert.equal(result.otherKind, kindNote !== undefined);
+    assert.equal(result.headline === "성분은 이미 있어요. 종류가 필요할 때만 사세요", kindNote !== undefined);
     if (!kindNote) continue;
     noted++;
     assert.ok(kindNote.includes(`${o.category} → ${w.category}`));

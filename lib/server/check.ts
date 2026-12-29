@@ -3,7 +3,7 @@ import type { CheckRequest, CheckResult, ExtraProduct, NeedlessProduct, ProductD
 import { explain } from "../explain.ts";
 import { findCombinations } from "../judge/combinations.ts";
 import { FRAGRANCE_ROLE, readIngredients } from "../judge/ingredients.ts";
-import { isComparable, judge, listOwnedIngredients, type JudgedProduct, type Verdict } from "../judge/overlap.ts";
+import { ENOUGH_OTHER_KIND, isComparable, judge, listOwnedIngredients, type JudgedProduct, type Verdict } from "../judge/overlap.ts";
 import { findExtras, findNeedless, findSwitches, recommend } from "../judge/recommend.ts";
 import { loadCombinations } from "./combinations.ts";
 import { loadJudgeData, type CatalogProduct } from "./judge-data.ts";
@@ -172,6 +172,7 @@ export function check(request: CheckRequest): CheckResult {
       mode: "추천",
       enough: result.conclusion === "충분해요",
       headline: result.headline,
+      otherKind: false,
       cards: result.items.map((item) => toCard(item, item.chooseOneWith)),
       owned: request.ownedIds.map(toDetail),
       alreadyOwned: result.alreadyOwned,
@@ -207,10 +208,14 @@ export function check(request: CheckRequest): CheckResult {
     .map((item) => find(item.productId).price_checked_at)
     .filter((date): date is string => date !== null)
     .sort()[0];
+  const enough = result.conclusion === "충분해요";
+  // 카드에서 "크림이 없다면 사도 괜찮아요"라고 하면서 맨 위에서 충분하다고 하면 말이 어긋난다
+  const otherKind = enough && result.items.some((item) => otherKindFrom(item).length > 0);
   return {
     mode: "판정",
-    enough: result.conclusion === "충분해요",
-    headline: result.headline ?? "",
+    enough,
+    headline: otherKind ? ENOUGH_OTHER_KIND : (result.headline ?? ""),
+    otherKind,
     cards: result.items
       .filter((item) => !(recommendOnly && item.verdict === "보류"))
       .toSorted((a, b) => VERDICT_ORDER.indexOf(a.verdict) - VERDICT_ORDER.indexOf(b.verdict))
