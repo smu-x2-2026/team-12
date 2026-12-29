@@ -9,6 +9,7 @@ import { formatBudget, formatGoals, formatWon } from "@/lib/format";
 import type { Verdict } from "@/lib/judge/overlap";
 import { Badge, BottomDock, Icon, OverlapMark, primaryButton, secondaryButton, TopBar } from "../ui/app-frame";
 import { GoalPicker } from "../ui/goal-picker";
+import { IngredientNames } from "../ui/ingredient-name";
 import { IngredientRows } from "../ui/ingredient-rows";
 import { Brand, Price, ProductName } from "../ui/product-info";
 
@@ -200,6 +201,14 @@ export function ResultScreen({ result, request, info }: ResultScreenProps) {
             {chooseOnlyOne && (
               <p>
                 추천한 {cards.length}개는 서로 비슷하니 <strong className="text-ink">하나만 고르세요.</strong>
+              </p>
+            )}
+            {result.mode === "추천" && result.enough && (
+              <p>
+                ‘{goals[0]}’ 관련 성분이 쓰던 제품에 이미 있어요:{" "}
+                <strong className="text-ink">
+                  <IngredientNames names={result.alreadyOwned} />
+                </strong>
               </p>
             )}
           </div>

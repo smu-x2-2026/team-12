@@ -8,3 +8,12 @@ export const RECOMMEND_SAMPLE: CheckRequest = {
   avoidFragrance: false,
   budget: 30000,
 };
+
+/** 쓰던 것만으로 되는 예시. docs/5-spec/handover.md의 예시 3과 같다 */
+export const ENOUGH_SAMPLE: CheckRequest = {
+  ownedIds: ["MDH-MADECA-50"],
+  wantedIds: [],
+  goals: ["피지·모공"],
+  avoidFragrance: false,
+  budget: null,
+};

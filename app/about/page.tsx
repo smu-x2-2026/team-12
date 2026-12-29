@@ -1,17 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
+import type { CheckRequest, CheckResult } from "@/lib/check-types";
 import { explain } from "@/lib/explain";
 import { check, getPickOptions } from "@/lib/server/check";
 import { getIngredientInfo } from "@/lib/server/ingredient-info";
 import { IngredientInfoProvider } from "../ui/ingredient-name";
 import { IngredientRows } from "../ui/ingredient-rows";
 import "./about.css";
-import { RECOMMEND_SAMPLE } from "./examples";
+import { GuideSteps } from "../help/guide-page";
+import { VerdictList } from "../ui/guide";
+import { ENOUGH_SAMPLE, RECOMMEND_SAMPLE } from "./examples";
 import { CountUp, HeroPhone, ProgressMark, Reveal } from "./motion";
 import { Arrow, ArrowLink, Circles, container, SampleTag } from "./parts";
 import { Phone } from "./phone";
 import { CoverScreen } from "./phone-screens";
+import { Preview, type PreviewExample } from "./preview";
 import { Stage } from "./stage";
 
 export const metadata: Metadata = { title: "서비스 소개 | 성분 바탕 추천 서비스" };
@@ -33,12 +37,40 @@ const heading = "text-3xl leading-tight font-extrabold tracking-tight sm:text-5x
 
 /** 서비스 소개. 휴대폰 속 화면, 성분, 금액은 앱과 같은 계산으로 만든다 */
 export default function AboutPage() {
-  const { products, goals, maxGoals, budgets, sample } = getPickOptions();
+  const { products, goals, maxGoals, budgets, sample, practiceIds } = getPickOptions();
   const info = getIngredientInfo();
   const held = check(sample);
   const picked = check(RECOMMEND_SAMPLE);
   // 쓰던 것과 성분이 겹쳐 보류한 제품
   const overlapCard = held.cards.find((card) => explain(card, sample.goals, true).ingredients.length > 0);
+
+
+  const [guideOwned, , guideWanted] = practiceIds.map((id) => products.find((p) => p.id === id)!);
+  const brands = (ids: string[]) => ids.map((id) => products.find((p) => p.id === id)!.brand).join(", ") || "아직 없음";
+  const toExample = (title: string, request: CheckRequest, result: CheckResult): PreviewExample => ({
+    title,
+    facts: [
+      { label: "고민", value: request.goals.join(", ") },
+      { label: "쓰던 것", value: brands(request.ownedIds) },
+      { label: "사려는 것", value: brands(request.wantedIds) },
+    ],
+    request,
+    result,
+  });
+  const examples = [
+    toExample("비슷한 걸 또 살 때", sample, held),
+    toExample("뭘 살지 모를 때", RECOMMEND_SAMPLE, picked),
+    toExample("더 사야 할지 모를 때", ENOUGH_SAMPLE, check(ENOUGH_SAMPLE)),
+  ];
+  // 가격을 확인한 날이 다르면 가장 오래된 날을 적는다
+  const priceDate = products.map((p) => p.priceCheckedAt).filter((date) => date !== null).sort()[0];
+  const questions = [
+    { q: "어떤 제품을 비교할 수 있나요?", a: `에센스와 세럼 ${products.length}개예요. ${brands(products.map((p) => p.id))}` },
+    { q: "결과는 어떻게 정하나요?", a: "공개된 전성분에서 앞쪽에 적힌 성분을 주로 비교해요. AI가 아니라 정해 둔 규칙으로 계산해요." },
+    { q: "추천하면 효과가 있다는 뜻인가요?", a: "아니요. 어떤 성분이 들어 있는지만 비교해요. 효과는 사람마다 달라요." },
+    { q: "가격은 지금 가격인가요?", a: `${priceDate}에 확인한 정가예요. 지금은 다를 수 있어요.` },
+    { q: "담은 제품은 어디에 저장되나요?", a: "쓰고 있는 기기의 브라우저에만 저장돼요. 가입은 하지 않아요." },
+  ];
 
   return (
     <div className="about bg-white">
@@ -79,6 +111,9 @@ export default function AboutPage() {
               </h1>
               <div className="about-late mt-10">
                 <ArrowLink href="/pick">내 화장품으로 해 보기</ArrowLink>
+                <a href="#preview" className="mt-3 flex min-h-11 w-fit items-center font-bold underline underline-offset-4">
+                  예시로 먼저 보기
+                </a>
               </div>
             </div>
             <HeroPhone>
@@ -86,6 +121,31 @@ export default function AboutPage() {
                 <CoverScreen />
               </Phone>
             </HeroPhone>
+          </div>
+        </section>
+
+        <section className="border-b border-line py-20 sm:py-28">
+          <div className={container}>
+            <Reveal motion="up">
+              <h2 className={heading}>
+                화장품을 사기 전에,
+                <br />
+                이미 있는 성분인지
+                <br className="sm:hidden" /> 확인하는 서비스예요
+              </h2>
+            </Reveal>
+            <dl className="mt-10 grid gap-x-10 gap-y-6 sm:mt-14 sm:grid-cols-3">
+              {[
+                { label: "이럴 때", value: "비슷한 화장품을 또 사는 것 같을 때" },
+                { label: "비교하는 것", value: `에센스와 세럼 ${products.length}개의 공개된 전성분` },
+                { label: "시작하기", value: "가입과 설치 없이 바로" },
+              ].map(({ label, value }) => (
+                <div key={label} className="border-t-2 border-navy pt-3">
+                  <dt className="font-bold text-brand">{label}</dt>
+                  <dd className="mt-1 text-lg font-bold text-balance break-keep sm:text-xl">{value}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
 
@@ -142,6 +202,42 @@ export default function AboutPage() {
                 <Step title={"모르는 성분은 눌러\u00a0보세요"} />
               </ol>
             </Stage>
+          </div>
+        </section>
+
+        <section id="preview" className="relative z-10 scroll-mt-14 border-t border-line bg-white py-16 sm:py-24">
+          <div className={container}>
+            <Preview examples={examples} info={info} />
+          </div>
+        </section>
+
+        <section id="guide" className="scroll-mt-14 border-t border-line py-20 sm:py-28">
+          <div className={container}>
+            <h2 className={heading}>사용법은 네 단계예요</h2>
+            <GuideSteps
+              goals={goals}
+              owned={guideOwned}
+              wanted={guideWanted}
+              wide
+              className="mt-4 max-w-lg divide-y divide-line lg:mt-12 lg:grid lg:max-w-none lg:grid-cols-4 lg:gap-5 lg:divide-y-0"
+            />
+            <div className="mt-14 grid items-start gap-x-16 gap-y-14 lg:mt-20 lg:grid-cols-2">
+              <div>
+                <h3 className="mb-4 text-2xl font-extrabold">결과는 이런 뜻이에요</h3>
+                <VerdictList />
+              </div>
+              <div>
+                <h3 className="mb-4 text-2xl font-extrabold">궁금할 수 있어요</h3>
+                <div className="divide-y divide-line border-y border-line">
+                  {questions.map(({ q, a }) => (
+                    <details key={q}>
+                      <summary className="min-h-11 cursor-pointer py-3 font-bold">{q}</summary>
+                      <p className="pb-4 leading-relaxed">{a}</p>
+                    </details>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 

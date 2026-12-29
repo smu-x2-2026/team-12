@@ -253,7 +253,7 @@ export function Stage({ options, held, picked, info, children }: Props) {
 }
 
 /** ancestor 안에서의 자리. 휴대폰이 돌거나 기울어져 있어도 달라지지 않는다 */
-function offsetIn(element: HTMLElement, ancestor: HTMLElement) {
+export function offsetIn(element: HTMLElement, ancestor: HTMLElement) {
   let x = 0;
   let y = 0;
   let node: HTMLElement | null = element;

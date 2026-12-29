@@ -152,6 +152,11 @@
   transition: transform 2s cubic-bezier(0.45, 0, 0.55, 1);
 }
 
+/* 직접 골라 보는 미리보기에서는 기다리지 않게 빨리 내린다 */
+.about-preview .about-scroll {
+  transition-duration: 0.7s;
+}
+
 /* 나타나기 */
 [data-motion="up"],
 [data-motion="rows"] li {
