@@ -22,9 +22,17 @@
 
 [![서비스 소개 페이지 첫 화면. "쓰던 화장품과 비교해 필요한 것만 추천해요"라는 글과 휴대폰 모형. 누르면 시연 영상이 열림](docs/4-ui/screens/landing-1-start-v2.png)](https://team-12-six.vercel.app/demo.html)
 
-| 1. 내 조건을 고르고 | 2. 쓰던 것과 사려는 것을 담으면 | 3. 필요한 것만 추천하고 | 4. 안 사도 되는 것을 알려 줘요 |
+| 1. 조건 고르기 | 2. 제품 담기 | 3. 추천 보기 | 4. 안 사도 되는 것 |
 |---|---|---|---|
 | <img src="docs/4-ui/screens/app-1-condition-v2.png" width="200" alt="내 조건 화면. 관리 목적에서 진정·붉은기를 고름"> | <img src="docs/4-ui/screens/app-2-pick-v2.png" width="200" alt="제품 담기 화면. 메디힐과 토리든 세럼을 쓰던 것에 담음"> | <img src="docs/4-ui/screens/app-3-result-v2.png" width="200" alt="비교 결과 화면. 선크림과 토너를 종류별로 하나씩 추천"> | <img src="docs/4-ui/screens/app-4-skip-v2.png" width="200" alt="사려던 2개는 안 사도 돼요 창. 아낄 수 있는 돈 59,000원, 정가 기준"> |
+
+### 시안에서 지금 앱으로
+
+| 시안 | 지금 앱 |
+|---|---|
+| <img src="docs/4-ui/screens/prototype-start.png" width="250" alt="시안의 첫 화면. 화장품 이름만 입력하면 성분 조합을 분석해요"> | <img src="docs/4-ui/screens/app-0-cover-v2.png" width="250" alt="지금 앱의 첫 화면. 성분 바탕 추천 서비스, 시작하기 버튼"> |
+
+시안은 [`prototype/ingredient_service_prototype-v2.html`](prototype/ingredient_service_prototype-v2.html)을 내려받아 열면 직접 눌러 볼 수 있습니다.
 
 ## 숫자로 보기 (2026-12-30 기준)
 | 항목 | 값 |
@@ -38,14 +46,6 @@
 - 전성분은 웹에서 확인했습니다. 97개는 전체를, 3개는 일부를 확인했고, 제품 포장과는 아직 대조하지 않았습니다.
 - 공개된 전성분을 비교한 참고 정보이고, 제품의 효과를 뜻하지 않습니다.
 - 수업에서 만든 비공식 서비스입니다.
-
-### 시안에서 지금 앱으로
-
-| 시안 | 지금 앱 |
-|---|---|
-| <img src="docs/4-ui/screens/prototype-start.png" width="250" alt="시안의 첫 화면. 화장품 이름만 입력하면 성분 조합을 분석해요"> | <img src="docs/4-ui/screens/app-0-cover-v2.png" width="250" alt="지금 앱의 첫 화면. 성분 바탕 추천 서비스, 시작하기 버튼"> |
-
-시안은 [`prototype/ingredient_service_prototype-v2.html`](prototype/ingredient_service_prototype-v2.html)을 내려받아 열면 직접 눌러 볼 수 있습니다.
 
 ## 조원과 역할
 | GitHub 아이디 | 역할 | 맡은 기능 |
