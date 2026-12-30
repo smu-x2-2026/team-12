@@ -1,16 +1,17 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 // 앱을 서버 없이 열리는 HTML 한 파일로 만든다.
 // 실행: 프로젝트 폴더에서 npm run build를 먼저 하고 node scripts/onefile.cjs
-const OUT = 'prototype/성분추천서비스.html';
+// 처음에 만든 성분추천서비스.html은 제품 10개일 때의 판이라 그대로 두고, 지금 앱은 이름 끝에 _최종을 붙인다
+const OUT = 'prototype/성분추천서비스_최종.html';
 const fs = require('fs'), path = require('path'); const root = process.cwd();
 const ts = require(path.join(root, 'node_modules/typescript'));
 const mods = {}, rel = f => path.relative(root, f).replaceAll('\\', '/');
 const virtual = {
-  'node:fs': `const D=${JSON.stringify(Object.fromEntries(['products', 'ingredients', 'rules', 'glowpick', 'product-about'].map(n => [n + '.json', JSON.stringify(JSON.parse(fs.readFileSync(`data/${n}.json`, 'utf8')))])))};exports.readFileSync=p=>{const k=p.split('/').pop();if(!(k in D))throw Error(k);return D[k]};`,
+  'node:fs': `const D=${JSON.stringify(Object.fromEntries(['products', 'ingredients', 'rules', 'glowpick', 'product-about', 'product-kinds', 'shop-links', 'ingredient-info', 'combinations'].map(n => [n + '.json', JSON.stringify(JSON.parse(fs.readFileSync(`data/${n}.json`, 'utf8')))])))};exports.readFileSync=p=>{const k=p.split('/').pop();if(!(k in D))throw Error(k);return D[k]};`,
   'node:path': `exports.join=(...a)=>a.join('/');`,
   'next/link': `const R=require('react');exports.__esModule=true;exports.default=({href,...p})=>R.createElement('a',{href:'#'+href,...p});`,
-  entry: `const R=require('react'),{createRoot}=require('react-dom/client');const Home=require('@/app/page').default,Pick=require('@/app/pick/page').default,Help=require('@/app/help/page').default;
-function App(){const [h,set]=R.useState(location.hash);R.useEffect(()=>{const f=()=>{set(location.hash);scrollTo(0,0)};addEventListener('hashchange',f);return()=>removeEventListener('hashchange',f)},[]);const pick=h.startsWith('#/pick'),help=h.startsWith('#/help');R.useEffect(()=>{document.title=(pick?'제품 담기 | ':help?'사용법 | ':'')+'성분 바탕 추천 서비스'},[pick,help]);return R.createElement(pick?Pick:help?Help:Home)}
+  entry: `const R=require('react'),{createRoot}=require('react-dom/client');const Home=require('@/app/page').default,Pick=require('@/app/pick/page').default,Help=require('@/app/help/page').default,About=require('@/app/about/page').default;
+function App(){const [h,set]=R.useState(location.hash);R.useEffect(()=>{const f=()=>{if(location.hash&&!location.hash.startsWith('#/'))return;set(location.hash);scrollTo(0,0)};addEventListener('hashchange',f);return()=>removeEventListener('hashchange',f)},[]);const pick=h.startsWith('#/pick'),help=h.startsWith('#/help'),about=h.startsWith('#/about');R.useEffect(()=>{document.title=(pick?'제품 담기 | ':help?'사용법 | ':about?'서비스 소개 | ':'')+'성분 바탕 추천 서비스'},[pick,help,about]);return R.createElement(pick?Pick:help?Help:about?About:Home)}
 createRoot(document.getElementById('root')).render(R.createElement(App));`,
 };
 function resolve(id, from) {
@@ -25,6 +26,8 @@ function add(id, from) {
   if (/\.tsx?$/.test(f)) c = ts.transpileModule(c, { fileName: f, compilerOptions: { module: 'commonjs', target: 'es2022', jsx: 'react-jsx', esModuleInterop: true } }).outputText;
   c = c.replaceAll('process.env.NODE_ENV', '"production"');
   if (/\.development\.js$/.test(key)) c = '';
+  // 스타일은 아래에서 build 결과로 한꺼번에 넣는다
+  if (/\.css$/.test(key)) c = '';
   c = c.replace(/\brequire\((['"])([^'"]+)\1\)/g, (_, q, i) => `require(${JSON.stringify(add(i, f))})`);
   mods[key] = c; return key;
 }

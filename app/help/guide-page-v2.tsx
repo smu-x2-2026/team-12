@@ -22,6 +22,9 @@ export function GuidePage({ goals, budgets, categories, owned, wanted }: Props) 
         />
         <h2 className="mt-4 mb-3 text-lg font-extrabold">결과는 이런 뜻이에요</h2>
         <VerdictList />
+        <p className="mt-4">
+          결과에서 <Key>제품 보러 가기</Key>를 누르면 파는 곳이 새 창으로 열려요. 가격과 재고는 그곳에서 확인하세요. 리뷰는 글로우픽에서 볼 수 있어요.
+        </p>
         <Link
           href="/pick#sample"
           className="mt-4 inline-flex min-h-11 items-center font-bold text-brand-dark underline underline-offset-4"
@@ -47,7 +50,7 @@ type StepsProps = Omit<Props, "budgets" | "categories"> &
  */
 export function GuideSteps({ goals, budgets, categories, owned, wanted, wide = false, className }: StepsProps) {
   const goal = { art: <GoalArt goals={goals} />, text: <><Key>관리 목적</Key>을 눌러요.</> };
-  const own = { art: <PickArt product={owned} list="쓰던 것" />, text: <><Key>지금 쓰는 제품</Key>을 담아요.</> };
+  const own = { art: <PickArt product={owned} list="쓰던 것" />, text: <><Key>지금 쓰는 제품</Key>을 담아요. 패드, 앰플처럼 나눠 찾을 수 있어요.</> };
   const want = <PickArt product={wanted} list="사려는 것" />;
   const steps =
     budgets && categories

@@ -18,18 +18,21 @@ type Props = {
   /** 보여 줄 순서대로 적은 브랜드 */
   brands: string[];
   hiddenProducts: HiddenProduct[];
-  categories: string[];
+  /** 사고 싶은 종류를 고르고 제품을 찾을 때 쓰는 칸 */
+  kinds: string[];
+  /** 세부 종류를 보여 줄 순서 */
+  detailOrder: string[];
   goals: string[];
   maxGoals: number;
   budgets: number[];
   sample: CheckRequest;
 };
 
-export function PickAndCheck({ products, brands, hiddenProducts, categories, goals, maxGoals, budgets, sample }: Props) {
+export function PickAndCheck({ products, brands, hiddenProducts, kinds, detailOrder, goals, maxGoals, budgets, sample }: Props) {
   const savedText = useSavedText();
   const saved = useMemo(
-    () => readSaved(savedText, { productIds: products.map((p) => p.id), goals, maxGoals, budgets, categories }),
-    [savedText, products, goals, maxGoals, budgets, categories],
+    () => readSaved(savedText, { productIds: products.map((p) => p.id), goals, maxGoals, budgets, categories: kinds }),
+    [savedText, products, goals, maxGoals, budgets, kinds],
   );
   // 예시를 보는 동안에는 따로 두어, 저장해 둔 내 제품을 덮어쓰지 않는다
   const [sampleRequest, setSampleRequest] = useState<CheckRequest | null>(null);
@@ -123,7 +126,8 @@ export function PickAndCheck({ products, brands, hiddenProducts, categories, goa
       products={products}
       brands={brands}
       hiddenProducts={hiddenProducts}
-      categories={categories}
+      kinds={kinds}
+      detailOrder={detailOrder}
       goals={goals}
       maxGoals={maxGoals}
       budgets={budgets}

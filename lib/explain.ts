@@ -32,7 +32,7 @@ export function resultTitle({ graph, headline }: Pick<CheckResult, "graph" | "he
   return graph.picks[0].kind === "바꾸기" ? "바꾼다면 이 제품을 추천해요" : "이 제품을 추천해요";
 }
 
-type Input = Pick<ResultCard, "rule" | "verdict" | "reason" | "comparison"> & Partial<Pick<ResultCard, "category" | "otherKindFrom">>;
+type Input = Pick<ResultCard, "rule" | "verdict" | "reason" | "comparison"> & Partial<Pick<ResultCard, "kind" | "otherKindFrom">>;
 
 /** 받침이 있으면 "이", 없으면 "가" */
 const withSubject = (word: string) => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0 ? "이" : "가");
@@ -57,9 +57,9 @@ export function explain(card: Input, goals: string[], hasOwned: boolean): Explan
         ? "쓰던 제품에도 이미 들어 있어요."
         : `쓰던 제품에도 같거나 비슷한 성분이 있어요(${similar.join(", ")}).`) +
       (onlyHere.length > 0 ? ` 쓰던 제품에 없는 비슷한 성분도 있어요(${onlyHere.join(", ")}).` : "");
-    const { category, otherKindFrom = [] } = card;
-    if (category && otherKindFrom.length > 0) {
-      const kindNote = `성분은 겹치지만 종류가 달라요(${otherKindFrom.join(", ")} → ${category}). ${withSubject(category)} 없다면 사도 괜찮아요.`;
+    const { kind, otherKindFrom = [] } = card;
+    if (kind && otherKindFrom.length > 0) {
+      const kindNote = `성분은 겹치지만 종류가 달라요(${otherKindFrom.join(", ")} → ${kind}). ${withSubject(kind)} 없다면 사도 괜찮아요.`;
       return { title, ingredients, byGoal: [], text: why, kindNote };
     }
     return { title, ingredients, byGoal: [], text: `${why} 그래서 지금은 사지 않아도 괜찮아요.` };

@@ -3,7 +3,7 @@
 import { Fragment, type ReactNode } from "react";
 import { CheckMark } from "./app-frame";
 
-/** 이름은 data/rules.json의 categories와 같아야 한다. 그림이 없는 종류는 첫 글자를 보여 준다 */
+/** 이름은 data/rules.json의 categories, data/product-kinds.json의 own_tile과 같아야 한다. 그림이 없는 종류는 첫 글자를 보여 준다 */
 const ART: Record<string, ReactNode> = {
   토너: (
     <>
@@ -12,6 +12,17 @@ const ART: Record<string, ReactNode> = {
       <rect x="13" y="16" width="22" height="37" rx="4" className="fill-pic-sky" />
       <rect x="16" y="19" width="3" height="31" rx="1.500" className="fill-white/60" />
       <path d="M22 30h9M22 34h9M22 38h5" className="stroke-pic-cap" strokeWidth="1.500" strokeLinecap="round" />
+    </>
+  ),
+  패드: (
+    <>
+      <ellipse cx="24" cy="12" rx="15" ry="6" className="fill-white stroke-pic-green" strokeWidth="1.500" />
+      <ellipse cx="24" cy="9" rx="15" ry="6" className="fill-white stroke-pic-green" strokeWidth="1.500" />
+      <path d="M17 9h.01M22 7h.01M24 11h.01M29 8h.01M31 11h.01" className="stroke-pic-leaf" strokeWidth="2" strokeLinecap="round" />
+      <rect x="6" y="18" width="36" height="7" rx="2" className="fill-pic-green" />
+      <path d="M8 25h32v23a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5z" className="fill-pic-leaf" />
+      <rect x="11" y="29" width="3" height="19" rx="1.500" className="fill-white/60" />
+      <path d="M19 35h13M19 39h13M19 43h8" className="stroke-pic-cap" strokeWidth="1.500" strokeLinecap="round" />
     </>
   ),
   "에센스·세럼·앰플": (

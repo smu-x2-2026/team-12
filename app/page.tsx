@@ -26,7 +26,7 @@ export default function Home() {
           서비스 소개 보기
         </Link>
         <p className="mt-1 text-xs leading-relaxed text-ink-sub">
-          수업에서 만든 비공식 서비스예요. 공개된 전성분을 바탕으로 한 참고 정보예요.
+          수업에서 만든 비공식 서비스예요. 공개된 전성분을 바탕으로 한 참고 정보예요. 제품 사진과 제품 정보의 저작권은 각 브랜드에 있어요.
         </p>
       </main>
     </AppFrame>

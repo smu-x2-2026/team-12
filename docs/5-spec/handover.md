@@ -29,7 +29,7 @@
 
 ## 2. 앱 열어 보기
 
-**설치 없이 보기:** `prototype/성분추천서비스.html`을 내려받아 더블클릭한다. 앱 전체가 이 파일 하나에 들어 있다.
+**설치 없이 보기:** `prototype/성분추천서비스_최종.html`(2026-12-30 앱)을 내려받아 더블클릭한다. 앱 전체가 이 파일 하나에 들어 있다.
 
 **원래 앱으로 보기:** Node.js가 필요하다(v26.15.1에서 확인). 저장소 폴더에서 차례로 실행하고 http://localhost:3000 을 연다. KEY는 필요 없다.
 
@@ -116,6 +116,8 @@ npm run dev
 | 함께 쓸 때의 성분 조합 | `data/combinations.json` |
 | 제품 사진 주소, 글로우픽 가격과 전성분 | `data/glowpick.json` |
 | 제품 이름을 누르면 나오는 설명 | `data/product-about.json` |
+| 담기 화면의 세부 종류(패드, 앰플 등) | `data/product-kinds.json` |
+| 결과의 [제품 보러 가기] 주소 | `data/shop-links.json`(여기 없으면 `products.json`의 `product_url`) |
 | 판정과 추천 계산 | `lib/judge/` |
 | 결과 카드의 이유 글 | `lib/explain.ts` |
 | 표지 / 담기와 결과 / 사용법 / 소개 화면 | `app/page.tsx` / `app/pick/` / `app/help/` / `app/about/` |
@@ -136,7 +138,7 @@ npm run build
 node scripts/onefile.cjs
 ```
 
-2026-12-29에 `feat/more-products`에서 테스트 125개, lint, build가 모두 통과했다. 그 뒤 담기 화면과 모양을 바꾼 상태에서는 테스트 130개와 lint가 통과했고, build는 아직 돌리지 않았다. `prototype/`의 한 파일 버전은 제품 10개일 때 그대로다. 글꼴을 인터넷에서 받으므로 `build`에는 인터넷이 필요하다.
+2026-12-29에 `feat/more-products`에서 테스트 125개, lint, build가 모두 통과했다. 그 뒤 담기 화면과 모양을 바꾼 상태에서는 테스트 130개와 lint가 통과했고, build는 아직 돌리지 않았다. 2026-12-30에는 테스트 148개, lint, build가 모두 통과했다. `prototype/`의 한 파일 버전은 `성분추천서비스_최종.html`이 지금 앱이고, `성분추천서비스.html`은 제품 10개일 때 그대로다. 글꼴을 인터넷에서 받으므로 `build`에는 인터넷이 필요하다.
 
 ## 6. 제품 100개
 

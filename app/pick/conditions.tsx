@@ -85,7 +85,7 @@ export function Conditions({ goals, maxGoals, budgets, categories, request, onCh
           </HelpTip>,
         )}
       >
-        <div role="group" aria-label="사고 싶은 종류" className={`grid grid-cols-4 gap-2 ${framed ? "" : "md:grid-cols-7"}`}>
+        <div role="group" aria-label="사고 싶은 종류" className={`grid grid-cols-4 gap-2 ${framed ? "" : "md:grid-cols-8"}`}>
           {[null, ...categories].map((name) => {
             // 하나도 안 고른 것이 전체다
             const on = name === null ? kinds.length === 0 : kinds.includes(name);

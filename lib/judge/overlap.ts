@@ -12,6 +12,8 @@ export type Product = {
   name: string;
   /** 제품 종류 */
   category?: string;
+  /** 고르는 칸. 패드는 종류(category)가 토너지만 칸은 따로다. 사고 싶은 종류로 거를 때만 쓰고, 없으면 category와 같다 */
+  kind?: string;
   formula_id: string;
   ingredient_status: "전체 확인" | "일부 확인" | "미확인";
   ingredients: string[];

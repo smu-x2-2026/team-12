@@ -28,6 +28,10 @@ export type ProductSummary = {
   name: string;
   /** 제품 종류 */
   category: string;
+  /** 담기 화면에서 들어가는 칸. 패드는 토너와 다른 칸이다. 찾을 때와 사고 싶은 종류로 거를 때 쓴다 */
+  kind: string;
+  /** 칸 안에서 더 나눈 종류(세럼, 앰플 등). 모르면 null. 찾을 때만 쓴다 */
+  detail: string | null;
   price: number | null;
   priceCheckedAt: string | null;
   status: Product["ingredient_status"];
@@ -37,6 +41,8 @@ export type ProductSummary = {
   mainIngredients: string[];
   /** 글로우픽에서 확인한 사진, 가격, 전성분. 조사하지 않았으면 null */
   market: MarketInfo | null;
+  /** 이 제품을 파는 곳의 주소. 모르면 null */
+  shopUrl: string | null;
   /** 이름을 누르면 나오는 짧은 설명. 없으면 이름을 누를 수 없다 */
   about: string | null;
 };
@@ -56,7 +62,7 @@ export type CheckRequest = {
   /** 고른 관리 목적. 앞에 있을수록 순위가 높다 */
   goals: string[];
   avoidFragrance: boolean;
-  /** 사고 싶은 제품 종류. 비어 있으면 모든 종류 */
+  /** 사고 싶은 종류로 고른 칸(kind). 비어 있으면 모든 종류 */
   categories?: string[];
   budget: number | null;
 };

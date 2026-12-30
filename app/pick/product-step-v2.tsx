@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { CheckRequest, HiddenProduct, ProductSummary } from "@/lib/check-types";
+import { brandsIn, detailsIn, inKind } from "@/lib/kinds";
 import { searchProducts } from "@/lib/search";
 import { Icon, optionOff, optionOn, secondaryButton } from "../ui/app-frame";
 import { Brand, IngredientNotice, Price, ProductName } from "../ui/product-info";
@@ -18,7 +19,10 @@ type Props = {
   /** 보여 줄 순서대로 적은 브랜드 */
   brands: string[];
   hiddenProducts: HiddenProduct[];
-  categories: string[];
+  /** 제품을 찾을 때 쓰는 칸 */
+  kinds: string[];
+  /** 세부 종류를 보여 줄 순서 */
+  detailOrder: string[];
   request: CheckRequest;
   onChange: (request: CheckRequest) => void;
   /** 검색칸 옆의 ? */
@@ -37,10 +41,11 @@ function hiddenText(hidden: HiddenProduct[]): string {
 }
 
 /** 목록에서 제품을 찾아 담는 단계. 쓰던 것과 사려는 것에 똑같이 쓴다 */
-export function ProductStep({ listKey, products: all, brands: allBrands, hiddenProducts, categories: allCategories, request, onChange, help }: Props) {
+export function ProductStep({ listKey, products: all, brands: allBrands, hiddenProducts, kinds: allKinds, detailOrder, request, onChange, help }: Props) {
   const [query, setQuery] = useState("");
-  const [brand, setBrand] = useState<string | null>(null);
-  const [category, setCategory] = useState<string | null>(null);
+  const [pickedBrand, setBrand] = useState<string | null>(null);
+  const [kind, setKind] = useState<string | null>(null);
+  const [pickedDetail, setDetail] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [shown, setShown] = useState(PAGE);
 
@@ -48,18 +53,22 @@ export function ProductStep({ listKey, products: all, brands: allBrands, hiddenP
   const otherKey = listKey === "ownedIds" ? "wantedIds" : "ownedIds";
   const ids = request[listKey];
   // 사려는 것은 앞에서 고른 종류만 보여 준다. 쓰던 것은 모든 종류에서 담는다
-  const kinds = listKey === "wantedIds" ? (request.categories ?? []) : [];
-  const products = kinds.length > 0 ? all.filter((p) => kinds.includes(p.category)) : all;
-  const categories = kinds.length > 0 ? kinds : allCategories;
-  const brands = allBrands
-    .map((name) => ({ name, count: products.filter((p) => p.brand === name).length }))
-    .filter(({ count }) => count > 0);
+  const wantedKinds = listKey === "wantedIds" ? (request.categories ?? []) : [];
+  const products = wantedKinds.length > 0 ? all.filter((p) => wantedKinds.includes(p.kind)) : all;
+  const kinds = allKinds.filter((name) => products.some((p) => p.kind === name));
   const searching = query.trim() !== "";
   // 향료는 새로 살 것에서만 뺀다. 쓰던 것은 향료가 있어도 담아야 비교할 수 있다
   const hidesFragrance = listKey === "wantedIds" && request.avoidFragrance;
+  const available = products.filter((p) => !(hidesFragrance && p.hasFragrance));
+  // 칸이 하나뿐이면 칸을 보여 주지 않고 바로 세부 종류를 고르게 한다
+  const details = detailsIn(available, kinds.length === 1 ? kinds[0] : kind, detailOrder);
+  // 고른 것이 목록에서 사라졌으면 고르지 않은 것으로 본다. 눌러도 제품이 없는 칸은 보여 주지 않는다
+  const detail = details.some(({ name }) => name === pickedDetail) ? pickedDetail : null;
+  const brands = brandsIn(available, allBrands, kind, detail);
+  const brand = brands.some(({ name }) => name === pickedBrand) ? pickedBrand : null;
   const matched = searching
     ? searchProducts(products, query)
-    : products.filter((p) => (brand === null || p.brand === brand) && (category === null || p.category === category));
+    : products.filter((p) => (brand === null || p.brand === brand) && inKind(p, kind, detail));
   const found = matched.filter((p) => !(hidesFragrance && p.hasFragrance));
 
   const hidden = searchProducts(hiddenProducts, query);
@@ -67,11 +76,11 @@ export function ProductStep({ listKey, products: all, brands: allBrands, hiddenP
   /** 하나도 못 찾았을 때 알리는 말. 있는 제품을 "없는 제품"이라고 하지 않는다 */
   const emptyNotice = () => {
     if (matched.length > 0) return { title: "향료가 있는 제품뿐이에요", text: "‘향료 있는 제품 빼기’를 끄면 볼 수 있어요." };
-    if (inOtherKind) return { title: "고른 종류가 아닌 제품이에요", text: `지금은 ${kinds.join(", ")}만 보여요. 뒤로 가서 종류를 바꾸면 담을 수 있어요.` };
+    if (inOtherKind) return { title: "고른 종류가 아닌 제품이에요", text: `지금은 ${wantedKinds.join(", ")}만 보여요. 뒤로 가서 종류를 바꾸면 담을 수 있어요.` };
     if (hidden.length > 0) return { title: "비교할 수 없는 제품이에요", text: hiddenText(hidden) };
     return {
       title: "아직 없는 제품이에요",
-      text: searching ? `지금은 위에 있는 브랜드 ${brands.length}개만 다뤄요.` : "다른 종류나 브랜드를 골라 보세요.",
+      text: searching ? `지금은 위에 있는 브랜드 ${new Set(products.map((p) => p.brand)).size}개만 다뤄요.` : "다른 종류나 브랜드를 골라 보세요.",
     };
   };
 
@@ -95,7 +104,8 @@ export function ProductStep({ listKey, products: all, brands: allBrands, hiddenP
           onChange={(event) => {
             setQuery(event.target.value);
             setBrand(null);
-            setCategory(null);
+            setKind(null);
+            setDetail(null);
             setShown(PAGE);
             setMessage("");
           }}
@@ -111,18 +121,21 @@ export function ProductStep({ listKey, products: all, brands: allBrands, hiddenP
       {help}
       </div>
 
-      {categories.length > 1 && (
+      {kinds.length > 1 && (
         // 휴대폰에서는 두 줄로 두어 옆으로 밀지 않아도 모두 보인다
-        <div role="group" aria-label="종류" className="mt-3 mb-1 grid grid-cols-4 gap-2 md:grid-cols-7">
-          {[null, ...categories].map((name) => {
-            const picked = !searching && category === name;
+        <div role="group" aria-label="종류" className="mt-3 mb-1 grid grid-cols-4 gap-2 md:grid-cols-8">
+          {[null, ...kinds].map((name) => {
+            const picked = !searching && kind === name;
             return (
               <button
                 key={name ?? "all"}
                 type="button"
                 aria-pressed={picked}
                 onClick={() => {
-                  setCategory(name);
+                  setKind(name);
+                  setDetail(null);
+                  // 이 종류에 없는 브랜드는 선택을 풀어, 나중에 저절로 다시 골라지지 않게 한다
+                  if (!brandsIn(available, allBrands, name, null).some((b) => b.name === brand)) setBrand(null);
                   setShown(PAGE);
                   setQuery("");
                   setMessage("");
@@ -133,6 +146,26 @@ export function ProductStep({ listKey, products: all, brands: allBrands, hiddenP
               </button>
             );
           })}
+        </div>
+      )}
+      {!searching && details.length > 0 && (
+        <div role="group" aria-label="세부 종류" className="mt-2 flex flex-wrap gap-x-4 border-t border-line">
+          {[{ name: null, count: details.reduce((sum, { count }) => sum + count, 0) }, ...details].map(({ name, count }) => (
+            <button
+              key={name ?? "all"}
+              type="button"
+              aria-pressed={detail === name}
+              onClick={() => {
+                setDetail(name);
+                if (!brandsIn(available, allBrands, kind, name).some((b) => b.name === brand)) setBrand(null);
+                setShown(PAGE);
+                setMessage("");
+              }}
+              className={`min-h-11 border-b-2 text-[13px] ${detail === name ? "border-brand font-bold text-brand" : "border-transparent font-semibold text-ink-sub"}`}
+            >
+              {name ?? "전체"} <span className="text-xs font-normal">{count}</span>
+            </button>
+          ))}
         </div>
       )}
       <BrandPicker

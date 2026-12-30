@@ -231,7 +231,7 @@ export function Stage({ options, held, picked, info, children }: Props) {
                     <IngredientInfoProvider info={info}>
                       {beat.view === "conditions" && <ConditionScreen {...options} request={beat.request} />}
                       {beat.view === "pick" && (
-                        <PickScreen rows={rowsOf(beat.tab)} categories={options.categories} request={beat.request} tab={beat.tab} pending={beat.pending ?? false} />
+                        <PickScreen rows={rowsOf(beat.tab)} kinds={options.categories} request={beat.request} tab={beat.tab} pending={beat.pending ?? false} />
                       )}
                       {beat.view === "result" && (
                         <ResultScreen

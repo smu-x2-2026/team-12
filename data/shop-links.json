@@ -1,0 +1,16 @@
+{
+  "guide": {
+    "updated_at": "2026-12-30",
+    "what": "결과의 [제품 보러 가기]가 여는 파는 곳. 보통은 products.json의 product_url을 그대로 쓰고, 여기에는 바꿔야 하는 것만 적는다. 추천과 보류 계산에는 쓰지 않는다.",
+    "review_sites": "사는 곳이 아니라 리뷰를 보는 사이트. product_url이 이 사이트이고 products에도 없으면 파는 곳은 미확인이다.",
+    "products": "product_url이 품절이거나 검색·목록 페이지일 때 대신 쓰는 주소. products.json에 적어 둔 가격 출처나 전성분 출처에서 골랐고 2026-12-30에 열어서 확인했다."
+  },
+  "review_sites": ["glowpick.com", "unpa.me"],
+  "products": {
+    "MED-06": "https://www.ssg.com/item/itemView.ssg?itemId=1000559294666",
+    "MED-07": "https://medihealshop.com/product/detail.html?product_no=502",
+    "MED-08": "https://medihealshop.com/product/detail.html?product_no=909",
+    "BEP-03": "https://www.kurly.com/goods/1000812436",
+    "DRG-07": "https://www.kurly.com/goods/1000459360"
+  }
+}

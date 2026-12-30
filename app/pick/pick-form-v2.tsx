@@ -17,7 +17,10 @@ type Props = {
   /** 보여 줄 순서대로 적은 브랜드 */
   brands: string[];
   hiddenProducts: HiddenProduct[];
-  categories: string[];
+  /** 사고 싶은 종류를 고르고 제품을 찾을 때 쓰는 칸 */
+  kinds: string[];
+  /** 세부 종류를 보여 줄 순서 */
+  detailOrder: string[];
   goals: string[];
   maxGoals: number;
   budgets: number[];
@@ -35,7 +38,7 @@ type Props = {
 };
 
 export function PickForm(props: Props) {
-  const { products, brands, hiddenProducts, categories, goals, maxGoals, budgets, request, step, onStep, onBack } = props;
+  const { products, brands, hiddenProducts, kinds, detailOrder, goals, maxGoals, budgets, request, step, onStep, onBack } = props;
   const { isSample, onLeaveSample, onChange, onSubmit, isPending, failed } = props;
   const [askGoal, setAskGoal] = useState(false);
   const saveBlocked = useSaveBlocked();
@@ -124,13 +127,17 @@ export function PickForm(props: Props) {
               products={products}
               brands={brands}
               hiddenProducts={hiddenProducts}
-              categories={categories}
+              kinds={kinds}
+              detailOrder={detailOrder}
               request={request}
               onChange={onChange}
               help={
                 <HelpTip topic={`${TAB_TITLE[listKey]} 담기`} art={<PickArt product={example} list={TAB_TITLE[listKey]} />}>
                   <p>
                     <Key>브랜드 이름만</Key> 적어도 찾을 수 있어요. 찾으면 <Key>담기</Key>를 눌러요.
+                  </p>
+                  <p>
+                    <Key>종류 그림</Key>을 누르면 패드, 앰플처럼 나눠서 볼 수 있어요.
                   </p>
                   <p>담은 제품은 아래 선반에 올라가요. 병을 누르면 빠져요.</p>
                   <p>{listKey === "ownedIds" ? "비워 두면 비교하지 않고 추천만 해 드려요." : "비워 두면 맞는 제품을 찾아 드려요."}</p>
@@ -142,7 +149,7 @@ export function PickForm(props: Props) {
               goals={goals}
               maxGoals={maxGoals}
               budgets={budgets}
-              categories={categories}
+              categories={kinds}
               request={request}
               onChange={(changed) => {
                 setAskGoal(false);

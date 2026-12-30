@@ -1,5 +1,6 @@
 import type { ProductSummary } from "@/lib/check-types";
 import { ingredientNotice, splitVolume } from "@/lib/format";
+import { ProductLink } from "./product-link";
 import { Tip } from "./tip";
 
 /** 브랜드. 어디서나 같은 회색으로 보여 준다 */
@@ -35,16 +36,7 @@ export function ProductName({ product }: { product: ProductSummary }) {
           </p>
         )}
         <p className="mt-3 text-xs leading-relaxed text-ink-sub">브랜드 소개를 짧게 줄인 글이에요. 효과를 확인한 것은 아니에요.</p>
-        {product.market && (
-          <a
-            href={product.market.url}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4"
-          >
-            {product.market.source}에서 보기(새 창)
-          </a>
-        )}
+        <ProductLink product={product} />
       </Tip>
     </span>
   );

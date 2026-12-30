@@ -16,7 +16,7 @@ export function ProductPhoto({ product, size = "row" }: { product: ProductSummar
   const url = product.market?.imageUrl;
   return (
     <span className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-white ${SIZE[size].box}`}>
-      {(!url || state !== "ready") && <KindArtwork name={product.category} className={SIZE[size].art} />}
+      {(!url || state !== "ready") && <KindArtwork name={product.kind} className={SIZE[size].art} />}
       {url && state !== "failed" && (
         // 다른 사이트의 주소를 그대로 보여 주므로 next/image로 복사본을 만들지 않는다
         // eslint-disable-next-line @next/next/no-img-element
@@ -75,7 +75,6 @@ function Zoom({ product, url }: { product: ProductSummary; url: string }) {
         )}
         <p className="mt-3 text-[13px] font-semibold text-ink-sub">{product.brand}</p>
         <p className="font-bold break-keep">{product.name}</p>
-        {product.market && <p className="mt-1 text-xs text-ink-sub">사진 출처: {product.market.source}</p>}
       </div>
     </>
   );

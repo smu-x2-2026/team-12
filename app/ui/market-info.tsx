@@ -1,7 +1,7 @@
 import type { ProductSummary } from "@/lib/check-types";
 import { splitVolume } from "@/lib/format";
 
-/** 글로우픽에서 확인한 가격과 전성분. 접어 두고 누르면 펼친다. 우리 정가나 용량과 다를 때만 가격을 밖에 적는다 */
+/** 글로우픽(없으면 브랜드 공식몰)에서 확인한 가격과 전성분. 접어 두고 누르면 펼친다. 우리 정가나 용량과 다를 때만 가격을 밖에 적는다. 저작권 안내는 첫 화면(app/page.tsx)에 한 번만 적는다 */
 export function MarketInfo({ product }: { product: ProductSummary }) {
   const info = product.market;
   if (!info) return null;
@@ -22,13 +22,7 @@ export function MarketInfo({ product }: { product: ProductSummary }) {
         {info.note && <p className="font-semibold text-hold">{info.note}</p>}
         <p className="wrap-anywhere">{info.ingredients.join(", ")}</p>
         {!differs && <p className="text-ink-sub">{price}</p>}
-        <p className="text-ink-sub">
-          사진·가격·전성분 출처:{" "}
-          <a href={info.url} target="_blank" rel="noreferrer" className="text-brand-dark underline underline-offset-4">
-            {info.source} 페이지(새 창)
-          </a>{" "}
-          · {info.checkedAt} 확인
-        </p>
+        <p className="text-ink-sub">{info.checkedAt} 확인</p>
       </div>
     </details>
   );

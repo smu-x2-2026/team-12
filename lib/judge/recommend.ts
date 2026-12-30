@@ -27,6 +27,10 @@ export type RecommendRequest = Omit<Selection, "wantedIds"> & {
   categories?: string[];
 };
 
+/** 사고 싶은 종류로 고른 칸에 드는 제품인지. 아무것도 안 골랐으면 모두 든다 */
+const kindOfProduct = (p: Product) => p.kind ?? p.category ?? "";
+const isChosen = (p: Product, chosen: string[]) => chosen.length === 0 || chosen.includes(kindOfProduct(p));
+
 export type RecommendedProduct = JudgedProduct & {
   /** 함께 추천한 제품 중 서로 역할이 겹치는 것. 이 중 하나만 고르면 된다 */
   chooseOneWith: string[];
@@ -103,10 +107,10 @@ export function findNeedless(request: RecommendRequest & { wantedIds: string[] }
   const held = heldInList(ownedIds, goals, data).filter(({ productId }) => !wantedIds.includes(productId));
   const price = ({ productId }: JudgedProduct) => products.get(productId)?.regular_price ?? 0;
   const inChoice = held.filter(({ productId }) => {
-    const { regular_price, category = "" } = products.get(productId) as Product;
+    const product = products.get(productId) as Product;
     return (
-      (budget === null || (regular_price !== null && regular_price <= budget)) &&
-      (categories.length === 0 || categories.includes(category))
+      (budget === null || (product.regular_price !== null && product.regular_price <= budget)) &&
+      isChosen(product, categories)
     );
   });
   const rank = ({ rule }: JudgedProduct) => (rule === "쓰던 것과 같은 처방" ? 0 : rule === "목적과 다름" ? 2 : 1);
@@ -159,7 +163,7 @@ export function findSwitches(request: RecommendRequest & { wantedIds: string[] }
         if (wantedIds.includes(p.id)) return true;
         return (
           (budget === null || (p.regular_price !== null && p.regular_price <= budget)) &&
-          (categories.length === 0 || categories.includes(p.category ?? ""))
+          isChosen(p, categories)
         );
       });
       const keepsGoals = (id: string) => {
@@ -240,7 +244,7 @@ export function findExtras(request: RecommendRequest & { wantedIds: string[] }, 
       p.ingredient_status === "전체 확인" &&
       isComparable(p, data) &&
       (budget === null || (p.regular_price !== null && p.regular_price <= budget)) &&
-      (categories.length === 0 || categories.includes(p.category ?? "")),
+      isChosen(p, categories),
   );
   const judged = judge({ ownedIds, goals, avoidFragrance, wantedIds: candidates.map((p) => p.id) }, data).items;
   const ranked = judged
@@ -293,7 +297,7 @@ export function recommend(request: RecommendRequest, data: RecommendData): Recom
     (p) =>
       !conditions.ownedIds.includes(p.id) &&
       inBudget(p) &&
-      (categories.length === 0 || categories.includes(p.category ?? "")),
+      isChosen(p, categories),
   );
   const judged = judge({ ...conditions, wantedIds: candidates.map((p) => p.id) }, data).items;
 
@@ -322,8 +326,8 @@ export function recommend(request: RecommendRequest, data: RecommendData): Recom
   );
   // 종류를 여러 개 골랐으면 한 종류로 몰리지 않게, 종류마다 가장 앞선 것부터 하나씩 넣는다
   const turn = (item: JudgedProduct) => {
-    const category = findProduct(item.productId).category;
-    return ranked.filter((other) => findProduct(other.productId).category === category).indexOf(item);
+    const kind = kindOfProduct(findProduct(item.productId));
+    return ranked.filter((other) => kindOfProduct(findProduct(other.productId)) === kind).indexOf(item);
   };
   const picked = (categories.length > 1 ? ranked.toSorted((a, b) => turn(a) - turn(b)) : ranked).slice(
     0,

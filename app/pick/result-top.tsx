@@ -3,12 +3,15 @@
 import { useState, type Ref } from "react";
 import type { CheckRequest, CheckResult, GraphPick, ProductSummary } from "@/lib/check-types";
 import { formatBudget, formatGoals } from "@/lib/format";
+import { groupByKind } from "@/lib/kinds";
 import { resultTitle } from "@/lib/explain";
 import { IngredientNames } from "../ui/ingredient-name";
 import { Brand, IngredientNotice, Price, ProductName } from "../ui/product-info";
+import { ProductLink } from "../ui/product-link";
 import { ProductPhoto } from "../ui/product-photo";
 import { Radar } from "../ui/radar";
 import { optionOff, optionOn } from "../ui/app-frame";
+import { KindHeading } from "./kind-heading";
 
 type Props = {
   result: CheckResult;
@@ -22,6 +25,8 @@ type Props = {
 export function ResultTop({ result, request, titleRef, help }: Props) {
   const { graph, mode } = result;
   const products = new Map<string, ProductSummary>([...result.cards, ...result.extras, ...result.switches].map((p) => [p.id, p]));
+  // 종류별로 나눠 보여 준다. 제품이 없는 종류는 묶음이 생기지 않는다
+  const groups = groupByKind(graph.picks.map(({ id }) => products.get(id) as ProductSummary));
   const [pickedId, setPickedId] = useState(graph.picks[0]?.id);
   const picked = graph.picks.find(({ id }) => id === pickedId);
   const conditions = [
@@ -44,16 +49,21 @@ export function ResultTop({ result, request, titleRef, help }: Props) {
 
       {picked && (
         <>
-          <ul className="mt-3 divide-y divide-line border-y border-line">
-            {graph.picks.map(({ id }) => (
-              <PickedRow
-                key={id}
-                product={products.get(id) as ProductSummary}
-                on={id === pickedId}
-                onPick={graph.picks.length > 1 ? () => setPickedId(id) : undefined}
-              />
-            ))}
-          </ul>
+          {groups.map(({ kind, items }) => (
+            <div key={kind} data-kind={kind} className="mt-5">
+              <KindHeading kind={kind} count={items.length} />
+              <ul className="divide-y divide-line border-y border-line">
+                {items.map((product) => (
+                  <PickedRow
+                    key={product.id}
+                    product={product}
+                    on={product.id === pickedId}
+                    onPick={graph.picks.length > 1 ? () => setPickedId(product.id) : undefined}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))}
           <div data-demo="chart" className="pt-7">
             <Point pick={picked} hasMine={graph.mine !== null} total={graph.goals.length} />
             <div className="mt-4">
@@ -107,6 +117,7 @@ function PickedRow({ product, on, onPick }: { product: ProductSummary; on: boole
         <ProductName product={product} />
         <Price product={product} />
         <IngredientNotice product={product} />
+        <ProductLink product={product} />
       </div>
       {/* 담기 목록처럼 줄 어디를 눌러도 아래 육각형이 이 제품으로 바뀐다 */}
       {onPick && (

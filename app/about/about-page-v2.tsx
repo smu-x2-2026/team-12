@@ -37,7 +37,7 @@ const heading = "text-3xl leading-tight font-extrabold tracking-tight sm:text-5x
 
 /** 서비스 소개 v2. 제품 100개로 늘어난 앱에 맞췄다. 휴대폰 속 화면, 성분, 금액은 앱과 같은 계산으로 만든다 */
 export default function AboutPage() {
-  const { products, categories, goals, maxGoals, budgets, sample, practiceIds } = getPickOptions();
+  const { products, categories, kinds, goals, maxGoals, budgets, sample, practiceIds } = getPickOptions();
   const info = getIngredientInfo();
   const held = check(sample);
   const picked = check(RECOMMEND_SAMPLE);
@@ -70,7 +70,7 @@ export default function AboutPage() {
   const questions = [
     {
       q: "어떤 제품을 비교할 수 있나요?",
-      a: `${categories.join(", ")} ${products.length}개예요. 브랜드는 ${brandCount}곳이에요: ${brands(products.map((p) => p.id))}`,
+      a: `${kinds.join(", ")} ${products.length}개예요. 브랜드는 ${brandCount}곳이에요: ${brands(products.map((p) => p.id))}`,
     },
     { q: "쓰던 화장품이 없어도 되나요?", a: "네. 비워 두면 고른 관리 목적과 예산에 맞는 제품을 추천해요." },
     { q: "지금 쓰는 것으로 충분하면 어떻게 되나요?", a: "충분하다고 알려 드려요. 그래도 하나 더 사거나 다른 제품으로 갈아타고 싶을 때 볼 제품도 함께 보여 드려요." },
@@ -78,6 +78,7 @@ export default function AboutPage() {
     { q: "결과는 어떻게 정하나요?", a: "공개된 전성분에서 앞쪽에 적힌 성분을 주로 비교해요. AI가 아니라 정해 둔 규칙으로 계산해요." },
     { q: "추천하면 효과가 있다는 뜻인가요?", a: "아니요. 어떤 성분이 들어 있는지만 비교해요. 효과는 사람마다 달라요." },
     { q: "가격은 지금 가격인가요?", a: `${priceDate}에 확인한 정가예요. 지금은 다를 수 있어요.` },
+    { q: "추천한 제품은 어디서 사나요?", a: "결과에서 [제품 보러 가기]를 누르면 파는 곳이 새 창으로 열려요. 우리가 파는 것은 아니에요. 가격과 재고는 그곳에서 확인해 주세요." },
     { q: "담은 제품은 어디에 저장되나요?", a: "쓰고 있는 기기의 브라우저에만 저장돼요. 가입은 하지 않아요." },
   ];
 
@@ -186,7 +187,7 @@ export default function AboutPage() {
         <section className="border-t border-line lg:py-20">
           <div className={container}>
             <Stage
-              options={{ products, categories, goals, maxGoals, budgets }}
+              options={{ products, categories: kinds, goals, maxGoals, budgets }}
               held={{ request: sample, result: held }}
               picked={{ request: RECOMMEND_SAMPLE, result: picked }}
               info={info}
@@ -226,7 +227,7 @@ export default function AboutPage() {
             <GuideSteps
               goals={goals}
               budgets={budgets}
-              categories={categories}
+              categories={kinds}
               owned={guideOwned}
               wanted={guideWanted}
               wide

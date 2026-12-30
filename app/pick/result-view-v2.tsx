@@ -5,16 +5,19 @@ import { useEffect, useRef, useState } from "react";
 import type { CheckRequest, CheckResult, ProductDetail, ProductSummary, ResultCard } from "@/lib/check-types";
 import { explain, resultTitle } from "@/lib/explain";
 import { formatGoals, formatRegularPrice, formatWon, splitVolume } from "@/lib/format";
+import { groupByKind } from "@/lib/kinds";
 import { NOTE_ESTIMATED, type Comparison, type Verdict } from "@/lib/judge/overlap";
 import type { GoalGap } from "@/lib/judge/recommend";
 import { CartButton } from "../ui/cart";
 import { Brand, IngredientNotice, Price, ProductName } from "../ui/product-info";
+import { ProductLink } from "../ui/product-link";
 import { WithPhoto } from "../ui/product-photo";
 import { HelpTip, Key, VerdictList } from "../ui/guide";
 import { IngredientName, IngredientNames } from "../ui/ingredient-name";
 import { IngredientRows } from "../ui/ingredient-rows";
 import { LinkRow, linkRowClass, SheetLink } from "../ui/sheet-link";
 import { AppFrame, Badge, BottomDock, Icon, secondaryButton, TopBar } from "../ui/app-frame";
+import { KindHeading } from "./kind-heading";
 import { ResultTop } from "./result-top";
 
 const TAG: Record<Verdict, string> = {
@@ -47,7 +50,7 @@ export function ResultView({ products, result, request, isSample, onBack }: Prop
   // 추천끼리 모두 비슷하면 카드마다 되풀이하지 않고 맨 위에서 한 번만 알린다
   const chooseOnlyOne =
     cards.length > 1 && cards.every((card) => card.chooseOneWith.length === cards.length - 1);
-  const missingKinds = (request.categories ?? []).filter((name) => !cards.some((card) => card.category === name));
+  const missingKinds = (request.categories ?? []).filter((name) => !cards.some((card) => card.kind === name));
   const copy = async () => {
     const done = await copyText(toText(result, goals, isSample));
     setCopyMessage(done ? "결과를 복사했어요" : "복사하지 못했어요. 화면을 캡처해 주세요.");
@@ -102,6 +105,9 @@ export function ResultView({ products, result, request, isSample, onBack }: Prop
               <VerdictList />
               <p>
                 <Key>파란 성분 이름</Key>을 누르면 무엇에 좋은지 나와요.
+              </p>
+              <p>
+                <Key>제품 보러 가기</Key>를 누르면 파는 곳이 새 창으로 열려요. 리뷰는 글로우픽에서 볼 수 있어요.
               </p>
               <details>
                 <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">어떻게 비교했나요?</summary>
@@ -241,7 +247,16 @@ export function ResultLinks({ result, goals, showChooseOne }: LinksProps) {
           <SkipSheet result={result} goals={goals} />
         </SheetLink>
       )}
-      {recommended.length > 0 && <SheetLink label="추천한 이유">{list(recommended)}</SheetLink>}
+      {recommended.length > 0 && (
+        <SheetLink label="추천한 이유">
+          {groupByKind(recommended).map(({ kind, items }) => (
+            <section key={kind} className="mt-6 first:mt-0">
+              <KindHeading kind={kind} count={items.length} />
+              <div className="border-t border-line">{list(items)}</div>
+            </section>
+          ))}
+        </SheetLink>
+      )}
       {extras.length > 0 && (
         <SheetLink label={extrasTitle(enough)} value={`${extras.length}개`}>
           <Extras items={extras} enough={enough} />
@@ -416,6 +431,7 @@ function Switches({ items }: { items: CheckResult["switches"] }) {
                     <ProductName product={product} />
                   </h3>
                   <Price product={product} />
+                  <ProductLink product={product} />
                 </WithPhoto>
               </div>
               {wanted && <p className="mt-1 text-sm font-bold text-brand-dark">사려는 것에 담은 제품이에요</p>}
@@ -457,7 +473,7 @@ function Extras({ items, enough }: { items: CheckResult["extras"]; enough: boole
       </p>
       <ul className="mt-1 divide-y divide-line">
         {items.map((product) => {
-          const { id, category, added, related, newKind } = product;
+          const { id, kind, added, related, newKind } = product;
           return (
             <li key={id} className="py-4">
               <div className="mb-3">
@@ -467,6 +483,7 @@ function Extras({ items, enough }: { items: CheckResult["extras"]; enough: boole
                     <ProductName product={product} />
                   </h3>
                   <Price product={product} />
+                  <ProductLink product={product} />
                 </WithPhoto>
               </div>
               {added.length > 0 && <IngredientRows names={added} label="새로 더해짐" tone="new" />}
@@ -475,7 +492,7 @@ function Extras({ items, enough }: { items: CheckResult["extras"]; enough: boole
                   <IngredientRows names={related} label="쓰던 것과 비슷" tone="have" />
                 </div>
               )}
-              {newKind && <p className="mt-2 text-sm font-semibold">쓰던 것에 없는 종류예요: {category}</p>}
+              {newKind && <p className="mt-2 text-sm font-semibold">쓰던 것에 없는 종류예요: {kind}</p>}
               <details className="mt-1">
                 <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-brand-dark">근거 보기</summary>
                 <Ingredients product={product} />
@@ -509,6 +526,7 @@ function NeedlessList({ title, items, folded }: NeedlessListProps) {
               <Brand product={product} />
               <ProductName product={product} />
               <Price product={product} />
+              <ProductLink product={product} />
             </WithPhoto>
             {product.why === "같은 처방" && <p className="text-sm font-bold text-hold">쓰던 것과 처방이 같아요</p>}
             {product.why === "겹침" && (
@@ -598,6 +616,7 @@ function ProductHead({ product, tag, tagClass }: { product: ProductDetail; tag?:
           </h2>
           <Price product={product} />
           <IngredientNotice product={product} />
+          <ProductLink product={product} />
         </WithPhoto>
       </div>
     </>

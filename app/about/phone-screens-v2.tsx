@@ -51,7 +51,7 @@ export function CoverScreen() {
         서비스 소개 보기
       </span>
       <p className="mt-1 text-xs leading-relaxed text-ink-sub">
-        수업에서 만든 비공식 서비스예요. 공개된 전성분을 바탕으로 한 참고 정보예요.
+        수업에서 만든 비공식 서비스예요. 공개된 전성분을 바탕으로 한 참고 정보예요. 제품 사진과 제품 정보의 저작권은 각 브랜드에 있어요.
       </p>
     </div>
   );
@@ -88,7 +88,7 @@ export type Tab = "owned" | "wanted";
 type PickScreenProps = {
   /** 목록에 보일 제품. 앱에는 모두 나오지만 여기서는 이번에 담을 것만 보여 준다 */
   rows: ProductSummary[];
-  categories: string[];
+  kinds: string[];
   request: CheckRequest;
   tab: Tab;
   /** 결과 보기를 누른 뒤 */
@@ -96,7 +96,7 @@ type PickScreenProps = {
 };
 
 /** 담기의 둘째, 셋째 화면. 쓰던 것과 사려는 것을 담는다 */
-export function PickScreen({ rows, categories, request, tab, pending }: PickScreenProps) {
+export function PickScreen({ rows, kinds, request, tab, pending }: PickScreenProps) {
   const isOwned = tab === "owned";
   const listKey = isOwned ? "ownedIds" : "wantedIds";
   return (
@@ -113,7 +113,7 @@ export function PickScreen({ rows, categories, request, tab, pending }: PickScre
             <Help />
           </div>
           <div className="mt-3 mb-1 grid grid-cols-4 gap-2">
-            {[null, ...categories].map((name) => (
+            {[null, ...kinds].map((name) => (
               <KindTile key={name ?? "all"} name={name} on={name === null} size="md" />
             ))}
           </div>

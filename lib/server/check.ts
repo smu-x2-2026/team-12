@@ -10,6 +10,8 @@ import { loadCombinations } from "./combinations.ts";
 import { getMarketInfo } from "./glowpick.ts";
 import { loadJudgeData, type CatalogProduct } from "./judge-data.ts";
 import { getProductAbout } from "./product-about.ts";
+import { getDetailOrder, getPickKinds, getProductKind } from "./product-kinds.ts";
+import { getShopUrl } from "./shop-links.ts";
 
 const VERDICT_ORDER: Verdict[] = ["추천", "더 확인", "비교 못 함", "보류"];
 
@@ -28,12 +30,14 @@ function summarize(p: CatalogProduct): ProductSummary {
     brand: p.brand,
     name: p.name,
     category: p.category,
+    ...getProductKind(p.id, p.category),
     price: p.regular_price,
     priceCheckedAt: p.price_checked_at,
     status: p.ingredient_status,
     hasFragrance: readProduct(p).some((i) => i.role === FRAGRANCE_ROLE),
     mainIngredients: listOwnedIngredients([p.id], loadJudgeData()).map(({ name }) => name),
     market: getMarketInfo(p.id),
+    shopUrl: getShopUrl(p.id, p.product_url),
     about: getProductAbout(p.id),
   };
   summaries.set(p, summary);
@@ -51,6 +55,9 @@ export function getPickOptions() {
     // 검색했을 때 "없는 제품"이라고 잘못 알리지 않으려고 이름만 보낸다
     hiddenProducts: data.products.filter((p) => !isComparable(p, data)).map(({ brand, name }) => ({ brand, name })),
     categories: data.categories,
+    // 사고 싶은 종류를 고르고 제품을 찾을 때 쓰는 칸. 패드처럼 따로 둔 것이 있어 categories보다 많다
+    kinds: getPickKinds(data.categories),
+    detailOrder: getDetailOrder(),
     goals: Object.keys(data.goalRoles),
     maxGoals: data.goalWeights.length,
     budgets: data.budgetOptions,
@@ -65,6 +72,7 @@ export function parseRequest(input: unknown): CheckRequest {
   const isIds = (ids: unknown): ids is string[] =>
     Array.isArray(ids) && ids.length <= products.length && ids.every((id) => typeof id === "string");
   const { products, goalRoles, goalWeights, categories: allCategories } = loadJudgeData();
+  const allKinds = getPickKinds(allCategories);
   // 순위가 있으므로 같은 목적을 두 번 받지 않는다
   const isGoals = (goals: unknown): goals is string[] =>
     Array.isArray(goals) &&
@@ -74,7 +82,7 @@ export function parseRequest(input: unknown): CheckRequest {
     goals.every((goal) => typeof goal === "string" && Object.hasOwn(goalRoles, goal));
   const { ownedIds, wantedIds, goals, avoidFragrance, budget, categories = [] } = value;
   const isCategories = (names: unknown): names is string[] =>
-    Array.isArray(names) && new Set(names).size === names.length && names.every((name) => allCategories.includes(name));
+    Array.isArray(names) && new Set(names).size === names.length && names.every((name) => allKinds.includes(name));
   if (
     !isIds(ownedIds) ||
     !isIds(wantedIds) ||
@@ -165,10 +173,12 @@ function compare(request: CheckRequest): Compared {
   };
 
   const ownedKinds = [...new Set(request.ownedIds.map((id) => find(id).category ?? ""))].filter(Boolean);
+  /** 화면에 적는 이름. 따질 때는 패드를 토너로 보지만, 적을 때는 패드라고 한다 */
+  const ownedKindNames = [...new Set(request.ownedIds.map((id) => summarize(find(id)).kind))];
   /** 성분만 겹치고 종류는 다른 제품. 토너가 크림을 대신하지는 못하므로 따로 알린다 */
   const otherKindFrom = ({ productId, verdict, rule }: JudgedProduct) =>
     verdict === "보류" && (rule === "역할 겹침" || rule === "이미 있는 역할") && !ownedKinds.includes(find(productId).category ?? "")
-      ? ownedKinds
+      ? ownedKindNames
       : [];
 
   const toCard = (item: JudgedProduct, chooseOneWith: string[] = []): ResultCard => ({

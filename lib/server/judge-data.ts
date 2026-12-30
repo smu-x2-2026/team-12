@@ -4,10 +4,12 @@ import { join } from "node:path";
 import { buildIngredientIndex } from "../judge/ingredients.ts";
 import type { Product } from "../judge/overlap.ts";
 import type { RecommendData } from "../judge/recommend.ts";
+import { getProductKind } from "./product-kinds.ts";
 
 export type CatalogProduct = Product & {
   category: string;
   price_checked_at: string | null;
+  product_url: string;
   ingredient_source_url: string | null;
   ingredient_source_type: string | null;
   ingredient_checked_at: string | null;
@@ -35,7 +37,7 @@ export function loadJudgeData(): ServerData {
   const rules = JSON.parse(readFileSync(join(process.cwd(), "data", "rules.json"), "utf8"));
   const { min, max, step } = rules.budget_range;
   cached = {
-    products: products.products,
+    products: products.products.map((p: CatalogProduct) => ({ ...p, kind: getProductKind(p.id, p.category).kind })),
     index: buildIngredientIndex(dictionary.ingredients),
     roleLabels: dictionary.roles,
     lowContentPercent: rules.low_content_percent,
