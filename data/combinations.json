@@ -1,0 +1,71 @@
+{
+  "guide": {
+    "updated_at": "2026-12-29",
+    "what": "쓰던 제품과 이 제품의 성분이 만나 생기는 조합 안내. 추천과 보류를 정하는 데는 쓰지 않는다.",
+    "kind": "'함께 쓴 연구'는 두 성분을 함께 쓴 연구가 있다는 뜻이고 효과를 약속하지 않는다. '알아 둘 점'은 함께 쓸 때 살필 것이 연구에 나온 조합이다.",
+    "pair": "두 쪽의 성분. label은 ingredient-info.json의 이름과 똑같이 적는다. 그래야 눌러서 설명을 볼 수 있다. names 중 하나가 있으면 된다. front_only가 true이면 앞쪽에 있을 때만 센다. 연구에서 1%보다 많이 쓴 성분과 양을 모르는 성분은 true로 적는다.",
+    "source_status": "2026-12-29에 PubMed의 초록을 직접 읽었다. 논문 전체는 읽지 않았다. 찾았지만 넣지 않은 조합은 docs/5-spec/spec.md의 F6에 있다."
+  },
+  "combinations": [
+    {
+      "kind": "함께 쓴 연구",
+      "pair": [
+        { "label": "나이아신아마이드", "names": ["나이아신아마이드"], "front_only": true },
+        { "label": "히알루론산", "role": "hyaluronic", "front_only": false }
+      ],
+      "summary": "두 성분을 함께 넣은 제품을 두 달 쓴 여성 44명의 잔주름과 피부결이 나아졌어요.",
+      "limit": "하나만 쓴 것과 비교하지 않아서, 함께 쓴 덕인지는 몰라요. 연구에 쓴 양도 확인하지 못했어요.",
+      "source_urls": ["https://pubmed.ncbi.nlm.nih.gov/39009698/"]
+    },
+    {
+      "kind": "함께 쓴 연구",
+      "pair": [
+        { "label": "나이아신아마이드", "names": ["나이아신아마이드"], "front_only": true },
+        { "label": "트라넥사믹애씨드", "names": ["트라넥사믹애씨드"], "front_only": true }
+      ],
+      "summary": "2%씩 함께 넣은 크림을 8주 쓴 사람이, 두 성분을 뺀 크림을 쓴 사람보다 얼굴의 색이 진한 부분이 더 옅어졌어요.",
+      "limit": "한국 여성 42명을 살펴본 작은 연구예요. 모두 아침에 선크림을 함께 썼어요.",
+      "source_urls": ["https://pubmed.ncbi.nlm.nih.gov/24033822/"]
+    },
+    {
+      "kind": "함께 쓴 연구",
+      "pair": [
+        { "label": "판테놀", "names": ["판테놀"], "front_only": true },
+        { "label": "병풀추출물", "names": ["병풀잎추출물", "병풀추출물"], "front_only": true }
+      ],
+      "summary": "병풀잎추출물, 판테놀, 세라마이드를 함께 넣은 크림을 4주 쓴 민감한 피부의 여성 88명에게서 당김과 붉어짐이 줄었어요.",
+      "limit": "다른 크림과 비교하지 않은 연구예요. 세라마이드도 함께 들어 있어 어느 성분 덕인지는 몰라요.",
+      "source_urls": ["https://pubmed.ncbi.nlm.nih.gov/40682399/"]
+    },
+    {
+      "kind": "함께 쓴 연구",
+      "pair": [
+        { "label": "아스코빅애씨드", "names": ["아스코빅애씨드"], "front_only": true },
+        { "label": "토코페롤", "names": ["토코페롤"], "front_only": false }
+      ],
+      "summary": "비타민C(아스코빅애씨드) 5%와 비타민E(토코페롤) 2.5%를 함께 바른 20명의 피부가, 바르지 않은 곳보다 자외선에 덜 붉어졌어요.",
+      "limit": "하나만 바른 것보다 나은지는 돼지 피부로만 비교했어요. 제품에 든 양은 이보다 적을 수 있고, 선크림을 대신하지 못해요.",
+      "source_urls": ["https://pubmed.ncbi.nlm.nih.gov/22537614/", "https://pubmed.ncbi.nlm.nih.gov/12789176/"]
+    },
+    {
+      "kind": "함께 쓴 연구",
+      "pair": [
+        { "label": "아스코빅애씨드", "names": ["아스코빅애씨드"], "front_only": true },
+        { "label": "마데카소사이드", "names": ["마데카소사이드"], "front_only": false }
+      ],
+      "summary": "비타민C(아스코빅애씨드) 5%와 마데카소사이드 0.1%를 6개월 바른 여성 20명의 주름, 탄력, 수분이 나아졌어요.",
+      "limit": "햇빛으로 나이 든 피부를 살펴본 작은 연구예요. 무엇과 비교했는지는 확인하지 못했어요.",
+      "source_urls": ["https://pubmed.ncbi.nlm.nih.gov/18503551/"]
+    },
+    {
+      "kind": "알아 둘 점",
+      "pair": [
+        { "label": "나이아신아마이드", "names": ["나이아신아마이드"], "front_only": true },
+        { "label": "아스코빅애씨드", "names": ["아스코빅애씨드"], "front_only": true }
+      ],
+      "summary": "한 크림에 함께 넣고 자외선을 쬔 실험에서 비타민C(아스코빅애씨드)가 더 빨리 줄었어요.",
+      "limit": "크림만 살펴본 실험이에요. 피부에 함께 쓰면 나쁘다는 연구는 찾지 못했어요.",
+      "source_urls": ["https://pubmed.ncbi.nlm.nih.gov/22014159/"]
+    }
+  ]
+}

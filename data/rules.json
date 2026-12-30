@@ -1,0 +1,78 @@
+{
+  "guide": {
+    "updated_at": "2026-12-29",
+    "categories": "담기 화면에서 고르는 제품 종류. 적힌 순서대로 보여 준다.",
+    "brand_order": "담기 화면에서 브랜드를 보여 주는 순서. 추천과 보류에는 쓰지 않는다. 20대만 조사한 브랜드 순위는 찾지 못해(미확인) 올리브영 매출을 기준으로 삼았다. 메디힐은 2025년 2,000억 원 이상, 라운드랩과 토리든은 2024년과 2025년 모두 1,000억 원 이상, 닥터지와 달바는 2025년 1,000억 원 이상(같은 조건끼리는 가나다순), 구달은 2024년 매출 상위 10위 안, 아누아는 2026 올리브영 어워즈 수상이다. 여기 없는 브랜드는 순위를 몰라 products.json에 적힌 순서로 뒤에 둔다. 기사는 검색 결과의 요약으로 확인했다(2026-12-29): https://www.khan.co.kr/article/202601041523001/ , https://www.kukinews.com/article/view/kuk202501080030 , https://www.specialtimes.co.kr/news/articleView.html?idxno=491889",
+    "uv_category": "자외선 차단을 위해 쓰는 제품 종류. 앱은 자외선 차단을 비교하지 않으므로, 쓰던 것에 이 종류가 없으면 성분이 겹쳐도 보류하지 않는다.",
+    "low_content_percent": "이 함량(%) 이하이면 '1% 이하'로 나눈다.",
+    "overlap_min_roles": "앞쪽 주요 역할이 쓰던 제품들과 이 개수 이상 겹치면 보류한다. 시안에서 쓴 기준이다.",
+    "recommend_max": "한 번에 추천하는 제품 수의 최댓값.",
+    "extra_max": "살 것이 없을 때 '그래도 하나 더 산다면'으로 보여 주는 제품 수의 최댓값.",
+    "switch_max": "살 것이 없을 때 '갈아타고 싶다면'으로 보여 주는 제품 수의 최댓값.",
+    "budget_range": "추천받을 때 고르는 예산(원). min부터 max까지 step 간격으로 고르고, 그 위는 제한 없음이다. 제품 1개의 정가와 비교한다. 2026-12-29에 고를 수 있는 제품 73개의 정가(17,000원~59,000원)를 보고 2만 원부터로 정했다(조원 요청). 2만 원보다 싼 제품은 2만 원 이하에 들어간다.",
+    "goal_roles": "관리 목적마다 찾는 역할. 시안에서 옮겼고 출처는 미확인이다. 2026-12-29에 '진정·장벽'을 '진정·붉은기'와 '피부 장벽'으로 나누고 '주름'을 더했다. 역할 이름은 ingredients.json의 roles에 있다.",
+    "goal_weights": "관리 목적의 1순위, 2순위, 3순위 점수. 적힌 개수만큼 고를 수 있다. 조원이 정한 임시값이고 피부 효과를 뜻하지 않는다. 화면에는 보여 주지 않는다.",
+    "goal_enough": "any_of 중 하나가 쓰던 제품의 앞쪽에 있으면 그 목적은 충분하다고 본다. 여기 없는 목적은 goal_roles를 모두 채워야 한다. 관련 성분이 이미 있다는 뜻이고 효과가 충분하다는 뜻이 아니다.",
+    "goal_ignored_ingredients": "역할은 맞지만 그 목적에는 근거를 찾지 못해 보지 않는 성분.",
+    "low_dose_roles": "적은 양으로도 쓰는 역할. 전성분 어디에 있든 있는 것으로 본다. 흔한 성분이라 겹친 개수(overlap_min_roles)에는 넣지 않는다. 연구 출처가 있는 것만 넣는다.",
+    "practice_ids": "사용법에서 골라 보는 제품. 어떤 목적과 짝을 골라도 추천이나 보류가 나오는 것만 넣는다.",
+    "sample": "사용법의 '여러 제품을 담은 결과 예시 보기'에서 쓰는 선택. spec.md 7장의 예시 1과 같다."
+  },
+  "categories": ["토너", "에센스·세럼·앰플", "로션", "크림", "선크림", "미스트"],
+  "brand_order": ["메디힐", "라운드랩", "토리든", "닥터지", "달바", "구달", "아누아"],
+  "uv_category": "선크림",
+  "low_content_percent": 1,
+  "overlap_min_roles": 2,
+  "recommend_max": 3,
+  "extra_max": 2,
+  "switch_max": 3,
+  "budget_range": { "min": 20000, "max": 60000, "step": 1000 },
+  "goal_roles": {
+    "수분·보습": ["hyaluronic", "barrier_panthenol"],
+    "피부 장벽": ["barrier_panthenol"],
+    "진정·붉은기": ["soothing_cica"],
+    "피지·모공": ["sebum_control", "brightening", "exfoliation"],
+    "톤·잡티": ["brightening", "vitamin_c"],
+    "주름": ["adenosine"]
+  },
+  "goal_enough": {
+    "피지·모공": {
+      "any_of": ["나이아신아마이드"],
+      "reason": "나이아신아마이드 2%를 바른 연구에서 피지가 줄었지만 참가자 집단에 따라 결과가 달랐다. 모공에 대한 근거는 찾지 못했다. 제품에 든 양은 대부분 모른다.",
+      "source_urls": ["https://pubmed.ncbi.nlm.nih.gov/16766489/"],
+      "source_status": "검색 결과의 요약으로만 확인",
+      "checked_at": "2026-12-28"
+    },
+    "톤·잡티": {
+      "any_of": ["나이아신아마이드", "트라넥사믹애씨드"],
+      "reason": "나이아신아마이드 5% 연구에서 잡티가, 트라넥사믹애씨드 2% 연구에서 기미가 나아졌다고 한다. 작은 연구이고 제품에 든 양은 대부분 모른다.",
+      "source_urls": ["https://pubmed.ncbi.nlm.nih.gov/16029679/", "https://pubmed.ncbi.nlm.nih.gov/27135282/"],
+      "source_status": "검색 결과의 요약으로만 확인",
+      "checked_at": "2026-12-28"
+    }
+  },
+  "goal_ignored_ingredients": {
+    "피지·모공": ["트라넥사믹애씨드", "알부틴", "알파-알부틴"]
+  },
+  "goal_weights": [3, 2, 1],
+  "low_dose_roles": [
+    {
+      "role": "hyaluronic",
+      "reason": "히알루론산 0.1% 크림을 바른 연구에서 피부 수분이 늘었다. 우리 제품에 든 양은 대부분 모른다.",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/22052267/",
+      "checked_at": "2026-12-28"
+    },
+    {
+      "role": "adenosine",
+      "reason": "식약처 고시에 적힌 주름개선 기능성 성분의 함량이 0.04%라, 적은 양으로 쓰는 성분이다(ingredients.json의 notice_source). 우리 제품에 든 양은 모른다.",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/18489289/",
+      "checked_at": "2026-12-29"
+    }
+  ],
+  "practice_ids": ["MDH-MADECA-50", "TRD-BAL-50", "RLB-PINE-30", "DRG-HYAL-50"],
+  "sample": {
+    "owned_ids": ["MDH-MADECA-50", "TRD-BAL-50"],
+    "wanted_ids": ["MDH-MADECA-50", "DRG-HYAL-50"],
+    "goals": ["진정·붉은기"]
+  }
+}
