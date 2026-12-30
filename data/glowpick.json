@@ -4,7 +4,7 @@
   "what": "글로우픽 제품 페이지에서 확인한 사진 주소, 정가, 전성분. 담기 화면에 보여 주기만 하고 추천과 보류 계산에는 쓰지 않는다(계산은 products.json).",
   "show_photos": "false로 바꾸면 사진 대신 직접 그린 종류 그림이 나온다. 사진의 저작권은 글로우픽과 각 브랜드에 있으므로 허락을 받기 전에는 배포하지 않는다."
  },
- "show_photos": true,
+ "show_photos": false,
  "products": {
   "MDH-MADECA-50": {
    "source": "글로우픽",
